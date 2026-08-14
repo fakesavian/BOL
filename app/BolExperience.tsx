@@ -196,9 +196,69 @@ function SiteHeader() {
   );
 }
 
+function HeroFilm() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const saveData = Boolean(
+      (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
+    );
+
+    if (reduceMotion || saveData) {
+      video.pause();
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          void video.play().catch(() => undefined);
+        } else {
+          video.pause();
+        }
+      },
+      { threshold: 0.12 },
+    );
+
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div className="hero-film" aria-hidden="true">
+      {/* The source is already resized and compressed specifically for this fixed decorative layer. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        className="hero-film-poster"
+        src="/media/bol-bakken-hero-poster.webp"
+        alt=""
+        width="1800"
+        height="1005"
+      />
+      <video
+        ref={videoRef}
+        className="hero-film-video"
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="metadata"
+        poster="/media/bol-bakken-hero-poster.webp"
+      >
+        <source src="/media/bol-bakken-hero-loop.mp4" type="video/mp4" />
+      </video>
+    </div>
+  );
+}
+
 function HeroNetwork() {
   return (
     <div className="hero-network" aria-label="Simulated Bakken operating network">
+      <HeroFilm />
       <div className="network-sky" />
       <div className="network-grid" />
       <div className="terrain terrain-one" />
