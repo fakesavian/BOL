@@ -28,6 +28,7 @@ import {
   deploySequence,
   fieldSequence,
   matchSequence,
+  sequences,
   STAFFED_UNITS,
   storyMetrics,
   storyZone,
@@ -1507,33 +1508,36 @@ const phases = [
 
 /**
  * Progress through the operating network, and a way to jump straight to any
- * phase. Tracks the three product sections rather than every scene: the
- * cinematic interstitials belong to the phase they hand off to.
+ * phase. Watches the product sections *and* the cinematic interstitials, each
+ * mapped to the phase it sets up — otherwise the rail would blink out for the
+ * several screens a sequence occupies between two products.
  */
 function PhaseRail() {
   const [active, setActive] = useState(-1);
 
   useEffect(() => {
-    const targets = phases
-      .map((phase, index) => ({ index, node: document.getElementById(phase.id) }))
-      .filter((entry): entry is { index: number; node: HTMLElement } => Boolean(entry.node));
+    const targets = [
+      ...phases.map((phase, index) => ({ index, node: document.getElementById(phase.id) })),
+      ...sequences.map((sequence) => ({ index: sequence.phase, node: document.getElementById(`sequence-${sequence.id}`) })),
+    ].filter((entry): entry is { index: number; node: HTMLElement } => Boolean(entry.node));
     if (targets.length === 0) return;
 
-    const visible = new Map<number, number>();
+    // A thin band near the middle of the viewport. The watched regions are
+    // contiguous and do not overlap, so at most one contains the band at a
+    // time; outside the story entirely, nothing does and the rail hides.
+    const visible = new Map<Element, number>();
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           const match = targets.find((target) => target.node === entry.target);
           if (!match) continue;
-          if (entry.isIntersecting) visible.set(match.index, entry.intersectionRatio);
-          else visible.delete(match.index);
+          if (entry.isIntersecting) visible.set(entry.target, match.index);
+          else visible.delete(entry.target);
         }
-        // Before the first product section the rail stays hidden rather than
-        // claiming the visitor is already inside a phase.
-        const best = [...visible.entries()].sort((a, b) => b[1] - a[1])[0];
-        setActive(best ? best[0] : -1);
+        const current = [...visible.values()];
+        setActive(current.length ? Math.max(...current) : -1);
       },
-      { rootMargin: "-45% 0px -45% 0px", threshold: [0, 0.01, 0.5, 1] },
+      { rootMargin: "-50% 0px -49% 0px", threshold: 0 },
     );
 
     targets.forEach((target) => observer.observe(target.node));

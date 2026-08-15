@@ -60,8 +60,12 @@ export type Scene = {
 
 export type Sequence = {
   id: string;
-  /** Which product phase the rail should highlight while this sequence is on screen. */
-  phase: 0 | 1 | 2 | 3;
+  /**
+   * Index into the Workforce / Radar / Exchange rail. An interstitial belongs
+   * to the phase it sets up, so the rail stays lit across it rather than
+   * blinking out for the several screens a sequence occupies.
+   */
+  phase: 0 | 1 | 2;
   scenes: Scene[];
 };
 
@@ -228,7 +232,7 @@ export const matchSequence: Sequence = {
 /** Assembled capacity moves the water and closes the loop. */
 export const deploySequence: Sequence = {
   id: "deploy",
-  phase: 3,
+  phase: 2,
   scenes: [
     {
       id: "transport",
