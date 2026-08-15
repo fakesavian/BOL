@@ -2973,3 +2973,48 @@ footer { padding: 0 clamp(24px, 4.5vw, 80px) 30px; background: var(--night); col
   .tour-launch { flex: 1 1 auto; justify-content: center; }
   .partner-tour { bottom: 66px; }
 }
+
+/* `?motion=full` preview escape hatch. Higher specificity than the plain
+   class selectors inside the reduced-motion block, so it re-pins the stage on
+   a machine that has reduced motion enabled system-wide. Wrapped in a
+   min-width query so it can never re-pin a screen too narrow to hold a scene. */
+@media (min-width: 821px) {
+  :root[data-motion="full"] .cinematic {
+    height: calc(var(--scenes) * 100vh);
+  }
+
+  :root[data-motion="full"] .cinematic-stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    display: block;
+  }
+
+  :root[data-motion="full"] .cine-scene {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+    opacity: 0;
+    visibility: hidden;
+    border-top: 0;
+    transition: opacity 700ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 700ms;
+  }
+
+  :root[data-motion="full"] .cine-scene.is-active {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 700ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s;
+  }
+
+  :root[data-motion="full"] .cine-scene.is-active .cine-plate img {
+    transform: scale(calc(1.075 - var(--scene-progress) * 0.055));
+  }
+
+  :root[data-motion="full"] .cine-word {
+    transform: translate3d(calc(var(--scene-progress) * -5vw), 0, 0);
+  }
+
+  :root[data-motion="full"] .cine-rail {
+    display: grid;
+  }
+}

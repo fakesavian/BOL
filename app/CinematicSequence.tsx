@@ -10,6 +10,19 @@ import { sceneAt, type Scene, type Sequence } from "../lib/story";
  */
 const STATIC_SEQUENCE = "(prefers-reduced-motion: reduce), (max-width: 820px)";
 
+/** Narrow screens stack regardless of motion preference — the stage cannot fit. */
+const TOO_NARROW = "(max-width: 820px)";
+
+/**
+ * `?motion=full` previews the pinned sequence on a machine that has reduced
+ * motion enabled system-wide, so the cinematic layer can be reviewed without
+ * changing an OS accessibility setting. It never overrides the width fallback,
+ * and it is opt-in per URL — the default still respects the preference.
+ */
+function prefersForcedMotion() {
+  return new URLSearchParams(window.location.search).get("motion") === "full";
+}
+
 /**
  * Scroll-controlled scene progression.
  *
@@ -31,7 +44,9 @@ function useSceneProgress(
   const [stacked, setStacked] = useState(false);
 
   useEffect(() => {
-    const query = window.matchMedia(STATIC_SEQUENCE);
+    const forced = prefersForcedMotion();
+    if (forced) document.documentElement.dataset.motion = "full";
+    const query = window.matchMedia(forced ? TOO_NARROW : STATIC_SEQUENCE);
     const sync = () => setStacked(query.matches);
     sync();
     query.addEventListener("change", sync);
