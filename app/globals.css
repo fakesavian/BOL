@@ -2109,6 +2109,11 @@ footer { padding: 0 clamp(24px, 4.5vw, 80px) 30px; background: var(--night); col
   /* A slow push-in across each scene. Compositor-only. */
   transform: scale(calc(1.075 - var(--scene-progress) * 0.055));
   transform-origin: 58% 62%;
+}
+
+/* Promote only the plate that is actually moving. Hinting all eleven would
+   pin eleven full-screen layers in memory for one visible animation. */
+.cine-scene.is-active .cine-plate img {
   will-change: transform;
 }
 
