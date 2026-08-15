@@ -19,6 +19,7 @@ import {
   type Candidate,
   type Requisition,
 } from "../lib/bol-data";
+import BakkenRadar from "./BakkenRadar";
 
 
 type Role = "carrier" | "driver" | "ops";
@@ -1190,6 +1191,12 @@ function WorkforceDemo({
 }
 
 function RadarSection({ demo }: { demo: DemoState }) {
+  const stranded = 12 - demo.fleetStaffed;
+  const remainingOpenings = demo.requisitions.reduce((sum, req) => sum + Math.max(0, req.openings - demo.placements.filter((placement) => placement.requisitionId === req.id).length), 0);
+  return <section className="radar-section" id="radar"><div className="section-intro radar-intro"><div><div className="section-kicker">02 · Bakken Radar</div><h2>See where water becomes a trucking constraint.</h2></div><div><p>Radar removes pipeline capture and other non-truck disposal before comparing the remaining water with verified, time-bounded carrier capacity.</p><div className="truth-row"><Tag tone="modeled">Modeled / demo</Tag><span>Illustrative POC values · not live basin telemetry</span></div></div></div><BakkenRadar publishedUnits={demo.publishedUnits} remainingOpenings={remainingOpenings} strandedUnits={stranded} /></section>;
+}
+
+export function LegacyRadarSection({ demo }: { demo: DemoState }) {
   const [snapshot, setSnapshot] = useState(2);
   const [activeSignal, setActiveSignal] = useState("watford");
   const [layers, setLayers] = useState({ production: true, pipelines: true, swd: true, capacity: true });

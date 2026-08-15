@@ -615,44 +615,7 @@ export const historicalMetrics = [
   { label: "West ND truck-driver LQ", value: "3.12×", unit: "2023 BLS", status: "Historical" },
 ];
 
-export const radarSnapshots: RadarSnapshot[] = [
-  {
-    label: "Week 1",
-    totalWaterKbbd: 18.4,
-    pipelineAddressedKbbd: 12.9,
-    otherNonTruckKbbd: 0.9,
-    truckConstrainedKbbd: 4.6,
-    truckableLoads: 36,
-    verifiedCapacityLoads: 35,
-    confidence: "MEDIUM",
-    confidenceScore: 68,
-    message: "Modeled truckable demand is near verified capacity.",
-  },
-  {
-    label: "Week 2",
-    totalWaterKbbd: 19.1,
-    pipelineAddressedKbbd: 13,
-    otherNonTruckKbbd: 1,
-    truckConstrainedKbbd: 5.1,
-    truckableLoads: 40,
-    verifiedCapacityLoads: 34,
-    confidence: "MEDIUM",
-    confidenceScore: 74,
-    message: "Truck-constrained volume is rising while reported capacity tightens.",
-  },
-  {
-    label: "Week 3",
-    totalWaterKbbd: 20,
-    pipelineAddressedKbbd: 13.1,
-    otherNonTruckKbbd: 1,
-    truckConstrainedKbbd: 5.9,
-    truckableLoads: 46,
-    verifiedCapacityLoads: 32,
-    confidence: "HIGH",
-    confidenceScore: 87,
-    message: "Verified truckable loads exceed time-bounded carrier capacity.",
-  },
-];
+export { radarSnapshots } from "./radar-data.ts";
 
 export const driverMarketSignals = [
   {
