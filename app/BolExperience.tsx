@@ -8,7 +8,7 @@ import {
   driverMarketSignals,
   driverQualificationGraph,
   driverJobs,
-  exchangeCarriers,
+  capacityUnits,
   historicalMetrics,
   isDeploymentCleared,
   jordanCandidate,
@@ -46,12 +46,14 @@ const initialDemoState: DemoState = {
   placements: [],
 };
 
+const clearanceKeys = ["medical", "mvr", "drugScreen", "clearinghouse", "workAuthorization", "siteOrientation"] as const;
+
 function isPersistedDemoState(value: unknown): value is DemoState {
   if (!value || typeof value !== "object") return false;
   const state = value as Partial<DemoState>;
   return (
     Array.isArray(state.candidates) &&
-    state.candidates.every((candidate) => candidate && typeof candidate.id === "string" && Array.isArray(candidate.endorsements) && candidate.clearance && Object.values(candidate.clearance).every((status) => ["cleared", "pending", "failed"].includes(status))) &&
+    state.candidates.every((candidate) => candidate && typeof candidate.id === "string" && Array.isArray(candidate.endorsements) && candidate.clearance && clearanceKeys.every((key) => ["cleared", "pending", "failed"].includes(candidate.clearance[key]))) &&
     Array.isArray(state.requisitions) &&
     state.requisitions.every((requisition) => requisition && typeof requisition.id === "string" && typeof requisition.openings === "number") &&
     typeof state.fleetStaffed === "number" &&
@@ -73,6 +75,16 @@ const navItems = [
 
 function Tag({ children, tone = "neutral" }: { children: React.ReactNode; tone?: string }) {
   return <span className={`tag tag-${tone}`}>{children}</span>;
+}
+
+function DataClassLegend({ dark = false }: { dark?: boolean }) {
+  return (
+    <div className={`data-class-legend ${dark ? "data-class-legend-dark" : ""}`} aria-label="Data confidence classes">
+      <span><b>A</b><em>Verified operational</em><small>Can drive marketplace decisions</small></span>
+      <span><b>B</b><em>Authoritative public</em><small>Context, not availability</small></span>
+      <span><b>C</b><em>Inferred signal</em><small>Discovery only</small></span>
+    </div>
+  );
 }
 
 function MiniBar({ value, tone = "orange" }: { value: number; tone?: string }) {
@@ -321,8 +333,8 @@ function Hero() {
         <div className="eyebrow"><span /> Bakken operating network</div>
         <h1>The Bakken moves when capacity is visible.</h1>
         <p>
-          BOL connects workforce, fleet and transportation demand in one operating
-          network—so stranded trucks become active capacity.
+          BOL identifies demand that infrastructure cannot absorb, then connects it
+          to time-bounded carrier capacity and verified, consent-driven workforce supply.
         </p>
         <div className="hero-actions">
           <a className="button button-primary" href="#workforce">
@@ -349,23 +361,23 @@ function PlatformOverview() {
     {
       number: "01",
       short: "Workforce",
-      title: "Staff the fleet.",
-      copy: "Acquire, qualify and retain the specialized drivers that keep Bakken equipment moving.",
-      signal: "Driver + carrier records",
+      title: "Build verified supply.",
+      copy: "Connect consent-driven drivers to specific equipment, employer verification and time-bounded carrier availability.",
+      signal: "Drivers + Capacity Units",
     },
     {
       number: "02",
       short: "Radar",
-      title: "Read the basin.",
-      copy: "Combine public signals with permissioned fleet and workforce data to expose pressure early.",
-      signal: "Operational intelligence",
+      title: "Identify verified pressure.",
+      copy: "Subtract pipeline and other non-truck movement before comparing truckable loads with verified available capacity.",
+      signal: "Production − infrastructure",
     },
     {
       number: "03",
       short: "Exchange",
-      title: "Assemble capacity.",
-      copy: "Match qualified, explicitly available transportation capacity to compatible demand.",
-      signal: "Loads + performance data",
+      title: "Clear the bottleneck.",
+      copy: "Match verified truckable demand to explicitly available truck-hours, qualified drivers and accessible SWDs.",
+      signal: "Verified loads ↔ capacity",
     },
   ];
 
@@ -373,10 +385,10 @@ function PlatformOverview() {
     <section className="platform-section light-section" id="platform">
       <div className="section-kicker">One network · three compounding products</div>
       <div className="platform-heading">
-        <h2>People activate equipment. Equipment creates intelligence.</h2>
+        <h2>Infrastructure defines demand. Verification defines capacity.</h2>
         <p>
-          Every phase is useful on its own. Together, they produce a progressively
-          clearer view of who can move what, where and when.
+          Public records discover the network. First-party operations determine what
+          can actually move, where, and within which verified time window.
         </p>
       </div>
 
@@ -420,8 +432,8 @@ function PlatformOverview() {
           </div>
           <div className="phase-data-card outcome-card">
             <small>Compounding output</small>
-            <b>{active === 0 ? "Visible capacity" : active === 1 ? "Market timing" : "Rate + utilization history"}</b>
-            <span>{active === 0 ? "9 → 10 staffed" : active === 1 ? "Pressure identified" : "Network learns"}</span>
+            <b>{active === 0 ? "Verified truck-hours" : active === 1 ? "Truckable-water pressure" : "Executed-load history"}</b>
+            <span>{active === 0 ? "Staffed ≠ available" : active === 1 ? "Infrastructure subtracted" : "MIN(demand, capacity)"}</span>
           </div>
         </div>
       </div>
@@ -506,8 +518,8 @@ function CandidateCard({ candidate, requisition, onSelect }: { candidate: Candid
       <b>{candidate.name}</b>
       <small>{candidate.location}</small>
       <div className="candidate-tags">
-        <Tag tone={match.verdict === "ineligible" ? "danger" : match.verdict === "eligible" ? "lime" : "review"}>
-          {match.verdict === "ineligible" ? "Blocked" : match.verdict}
+        <Tag tone={match.verdict === "ineligible" ? "danger" : isDeploymentCleared(candidate) ? "lime" : "review"}>
+          {match.verdict === "ineligible" ? "Blocked" : isDeploymentCleared(candidate) ? "Verified for onboarding" : "Preliminary match"}
         </Tag>
         <span>{match.confidence}% verified</span>
       </div>
@@ -558,15 +570,24 @@ function CandidateDrawer({
 
         <div className="match-hero">
           <div>
-            <small>Requirement fit</small>
+            <small>Preliminary role fit</small>
             <strong>{match.score}%</strong>
           </div>
           <div>
             <small>Evidence verified</small>
             <strong>{match.confidence}%</strong>
           </div>
-          <Tag tone={match.verdict === "ineligible" ? "danger" : "review"}>{match.verdict}</Tag>
+          <Tag tone={match.verdict === "ineligible" ? "danger" : isDeploymentCleared(candidate) ? "lime" : "review"}>
+            {match.verdict === "ineligible" ? "Not eligible" : isDeploymentCleared(candidate) ? "Verified for onboarding" : "Verification pending"}
+          </Tag>
         </div>
+
+        {match.blockers.length === 0 && !isDeploymentCleared(candidate) && (
+          <div className="verification-callout">
+            <b>{match.score}% preliminary match</b>
+            <p>Commercial eligibility verification is pending. Clearinghouse, MVR, medical qualification and work authorization remain employer/provider workflows.</p>
+          </div>
+        )}
 
         {match.blockers.length > 0 && (
           <div className="blocker-callout">
@@ -994,7 +1015,7 @@ function DriverWorkspace({ demo, onApply }: { demo: DemoState; onApply: (id: str
         )}
 
         <div className="driver-summary-row">
-          <article><small>Qualification status</small><b>Review ready</b><span>2 items need carrier verification</span></article>
+          <article><small>Qualification status</small><b>Preliminary match</b><span>Commercial eligibility verification pending</span></article>
           <article><small>Applications</small><b>{demo.appliedJobs.length}</b><span>{demo.appliedJobs.length ? "Recruiter review pending" : "No applications yet"}</span></article>
           <article><small>Relocation support</small><b>Available</b><span>For 2 matched roles</span></article>
         </div>
@@ -1004,7 +1025,7 @@ function DriverWorkspace({ demo, onApply }: { demo: DemoState; onApply: (id: str
             const applied = demo.appliedJobs.includes(job.id);
             return (
               <article className="job-card" key={job.id}>
-                <div className="job-score"><strong>{job.score}%</strong><small>fit</small></div>
+                <div className="job-score"><strong>{job.score}%</strong><small>prelim</small></div>
                 <div className="job-copy"><Tag tone="neutral">Demo company</Tag><h4>{job.title}</h4><p>{job.carrier} · {job.location}</p><div><span>{job.pay}</span><span>{job.rotation}</span><span>Housing available</span></div></div>
                 <div className="job-reason"><small>Why it matches</small><p>{job.reason}</p></div>
                 <button className={`button ${applied ? "button-applied" : "button-dark"}`} disabled={applied} onClick={() => onApply(job.id)}>{applied ? "Application sent ✓" : "Apply with profile"}</button>
@@ -1019,22 +1040,22 @@ function DriverWorkspace({ demo, onApply }: { demo: DemoState; onApply: (id: str
 
 function OpsReviewModal({ candidate, onClose, onResolve }: { candidate: Candidate; onClose: () => void; onResolve: (candidate: Candidate, reason: string) => void }) {
   const dialogRef = useRef<HTMLFormElement>(null);
-  const [reason, setReason] = useState("Reviewed synthetic medical-card and screening evidence for demo clearance.");
+  const [reason, setReason] = useState("Employer/C-TPA verification recorded for the synthetic demo candidate.");
   useDialogFocus(dialogRef, onClose);
 
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <form ref={dialogRef} className="requisition-modal ops-review-modal" role="dialog" aria-modal="true" aria-labelledby="ops-review-title" onSubmit={(event) => { event.preventDefault(); if (reason.trim()) onResolve(candidate, reason.trim()); }}>
         <div className="drawer-head">
-          <div><Tag tone="review">Human review required</Tag><h3 id="ops-review-title">Resolve {candidate.name}&apos;s deployment gates</h3><p>Clearing evidence makes the candidate eligible for assignment. It does not staff or publish a truck.</p></div>
+          <div><Tag tone="review">Employer/provider workflow</Tag><h3 id="ops-review-title">Resolve {candidate.name}&apos;s deployment gates</h3><p>Record only the verification outcome needed for onboarding—not private federal violation history.</p></div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Close operations review">×</button>
         </div>
         <div className="clearance-list">
-          {(["medical", "mvr", "drugScreen", "siteOrientation"] as const).map((key) => <div key={key}><span>{key === "drugScreen" ? "Drug screening" : key === "siteOrientation" ? "Site orientation" : key.toUpperCase()}</span><Tag tone={candidate.clearance[key] === "cleared" ? "lime" : "review"}>{candidate.clearance[key]}</Tag></div>)}
+          {clearanceKeys.map((key) => <div key={key}><span>{key === "drugScreen" ? "Drug screening" : key === "siteOrientation" ? "Site orientation" : key === "workAuthorization" ? "Work authorization" : key === "clearinghouse" ? "Clearinghouse employer/C-TPA query" : key.toUpperCase()}</span><Tag tone={candidate.clearance[key] === "cleared" ? "lime" : "review"}>{candidate.clearance[key]}</Tag></div>)}
         </div>
         <label className="field"><span>Audit reason</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} required rows={4} /></label>
-        <div className="truth-panel"><b>Demo boundary</b><p>This action records a simulated human review only. No government, lab, MVR or medical-card system is connected.</p></div>
-        <div className="modal-footer"><button type="button" className="button button-ghost-light" onClick={onClose}>Cancel</button><button className="button button-primary">Mark gates cleared</button></div>
+        <div className="truth-panel"><b>Regulated-data boundary</b><p>This demo stores only a simulated pass/pending outcome. No Clearinghouse history, government record, lab result, MVR or identity document is stored or connected.</p></div>
+        <div className="modal-footer"><button type="button" className="button button-ghost-light" onClick={onClose}>Cancel</button><button className="button button-primary">Record verified outcome</button></div>
       </form>
     </div>
   );
@@ -1127,9 +1148,9 @@ function WorkforceDemo({
   function resolveClearance(candidate: Candidate, reason: string) {
     const cleared: Candidate = {
       ...candidate,
-      clearance: { medical: "cleared", mvr: "cleared", drugScreen: "cleared", siteOrientation: "cleared" },
-      verifiedKeys: Array.from(new Set([...candidate.verifiedKeys, "medical", "mvr", "screening", "siteOrientation"])),
-      note: "Conditional hire cleared by BOL Ops. Ready for carrier assignment.",
+      clearance: { medical: "cleared", mvr: "cleared", drugScreen: "cleared", clearinghouse: "cleared", workAuthorization: "cleared", siteOrientation: "cleared" },
+      verifiedKeys: Array.from(new Set([...candidate.verifiedKeys, "medical", "mvr", "screening", "clearinghouse", "workAuthorization", "siteOrientation"])),
+      note: "Employer/C-TPA verification outcome recorded. Ready for carrier onboarding and assignment.",
     };
     setDemo((current) => ({
       ...current,
@@ -1143,7 +1164,7 @@ function WorkforceDemo({
     <section className="workforce-section" id="workforce">
       <div className="section-intro dark-intro">
         <div><div className="section-kicker">01 · Bakken Workforce</div><h2>Turn a labor bottleneck into deployed fleet.</h2></div>
-        <div><p>Oilfield-specific qualification, explainable matching and retention workflows—built around the equipment that cannot move without the right person.</p><div className="truth-row"><Tag tone="simulated">Guided prototype</Tag><span>No government or live screening integrations</span></div></div>
+        <div><p>Oilfield-specific qualification, preliminary matching and employer-recorded eligibility outcomes—built around the equipment that cannot move without the right person.</p><div className="truth-row"><Tag tone="simulated">Guided prototype</Tag><span>No government or live screening integrations · no protected histories stored</span></div></div>
       </div>
 
       <div className="product-workspace">
@@ -1158,7 +1179,7 @@ function WorkforceDemo({
             stranded={stranded}
             onCandidateChange={updateCandidate}
             onCreateRequisition={(req) => { setDemo((current) => ({ ...current, requisitions: [...current.requisitions, req] })); notify("New driver requirement created."); }}
-            onPublish={() => { setDemo((current) => ({ ...current, publishedUnits: Math.min(current.fleetStaffed - 9, current.publishedUnits + 1) })); notify("One staffed unit published as available capacity."); }}
+            onPublish={() => { setDemo((current) => ({ ...current, publishedUnits: Math.min(current.fleetStaffed - 9, current.publishedUnits + 1) })); notify("One staffed unit published as a Capacity Unit for tomorrow 06:00–18:00; availability expires in 12 hours."); }}
           />
         )}
         {role === "driver" && <DriverWorkspace demo={demo} onApply={(id) => { setDemo((current) => ({ ...current, appliedJobs: current.appliedJobs.includes(id) ? current.appliedJobs : [...current.appliedJobs, id], candidates: current.candidates.some((candidate) => candidate.id === jordanCandidate.id) ? current.candidates : [...current.candidates, jordanCandidate] })); notify("Application submitted. Jordan is now visible to Carrier and BOL Ops."); }} />}
@@ -1171,56 +1192,70 @@ function WorkforceDemo({
 function RadarSection({ demo }: { demo: DemoState }) {
   const [snapshot, setSnapshot] = useState(2);
   const [activeSignal, setActiveSignal] = useState("watford");
-  const [layers, setLayers] = useState({ workforce: true, carriers: true, activity: true, swd: false });
+  const [layers, setLayers] = useState({ production: true, pipelines: true, swd: true, capacity: true });
   const stranded = 12 - demo.fleetStaffed;
   const data = radarSnapshots[snapshot];
-  const pressure = Math.max(0, data.pressure - Math.max(0, demo.fleetStaffed - 9) * 6 - demo.publishedUnits * 2);
+  const verifiedCapacityLoads = data.verifiedCapacityLoads + demo.publishedUnits * 4;
+  const pressure = Math.min(100, Math.round((data.truckableLoads / Math.max(1, verifiedCapacityLoads)) * 60));
+  const confidenceScore = Math.min(99, data.confidenceScore + demo.publishedUnits * 2);
   const remainingOpenings = demo.requisitions.reduce((sum, req) => sum + Math.max(0, req.openings - demo.placements.filter((placement) => placement.requisitionId === req.id).length), 0);
 
   return (
     <section className="radar-section" id="radar">
       <div className="section-intro radar-intro">
-        <div><div className="section-kicker">02 · Bakken Radar</div><h2>See pressure before it becomes a scramble.</h2></div>
-        <div><p>Public market history meets permissioned workforce and fleet signals. Radar is a modeled proof of concept—not live basin telemetry.</p><div className="truth-row"><Tag tone="modeled">Historical + modeled</Tag><span>Snapshot: illustrative Week 3</span></div></div>
+        <div><div className="section-kicker">02 · Bakken Radar</div><h2>Find the water infrastructure cannot economically absorb.</h2></div>
+        <div><p>Radar subtracts pipeline-addressed and other non-truck movement before comparing expected truckable loads with verified, time-bounded carrier capacity.</p><div className="truth-row"><Tag tone="modeled">Historical + modeled</Tag><span>Illustrative method · not live basin telemetry</span></div></div>
+      </div>
+
+      <div className="water-model" aria-label="Truckable water decomposition">
+        <article><Tag tone="historical">B · public</Tag><small>Total produced water</small><strong>{data.totalWaterKbbd.toFixed(1)}k</strong><span>bbl/day · modeled location</span></article>
+        <i>−</i>
+        <article><Tag tone="historical">B · infrastructure</Tag><small>Pipeline-addressed</small><strong>{data.pipelineAddressedKbbd.toFixed(1)}k</strong><span>coverage + gathering estimate</span></article>
+        <i>−</i>
+        <article><Tag tone="modeled">C · inferred</Tag><small>Other non-truck</small><strong>{data.otherNonTruckKbbd.toFixed(1)}k</strong><span>modeled movement</span></article>
+        <i>=</i>
+        <article className="water-model-result"><Tag tone="orange">Commercial signal</Tag><small>Truck-constrained water</small><strong>{data.truckConstrainedKbbd.toFixed(1)}k</strong><span>{data.truckableLoads} expected load-equivalents</span></article>
       </div>
 
       <div className="radar-console">
         <aside className="radar-controls">
-          <div className="console-title"><span className="mini-brand-mark">R</span><div><b>Radar layers</b><small>Modeled operating view</small></div></div>
+          <div className="console-title"><span className="mini-brand-mark">R</span><div><b>Constraint layers</b><small>Infrastructure-first view</small></div></div>
           <div className="layer-list">
             {(Object.keys(layers) as Array<keyof typeof layers>).map((layer) => (
               <button className={layers[layer] ? "active" : ""} key={layer} onClick={() => setLayers((current) => ({ ...current, [layer]: !current[layer] }))} aria-pressed={layers[layer]}>
                 <span className={`layer-swatch swatch-${layer}`} />
-                {layer === "swd" ? "SWD facilities" : layer[0].toUpperCase() + layer.slice(1)}
+                {layer === "swd" ? "SWD access" : layer === "pipelines" ? "Water pipelines" : layer === "capacity" ? "Verified capacity" : "Produced water"}
                 <i>{layers[layer] ? "On" : "Off"}</i>
               </button>
             ))}
           </div>
-          <div className="method-note"><Tag tone="simulated">Method</Tag><p>Signals combine synthetic carrier capacity, modeled demand pressure and historical market context.</p></div>
+          <div className="method-note"><Tag tone="simulated">Method v2</Tag><p>Expected Truckable Water = Produced Water × Truck-Dependence Probability. Pressure = expected truckable loads ÷ verified available capacity.</p></div>
         </aside>
 
         <div className="radar-map" aria-label="Interactive modeled Bakken map">
           <div className="radar-grid" />
           <div className="radar-terrain rt-one" /><div className="radar-terrain rt-two" /><div className="radar-terrain rt-three" />
-          {layers.workforce && <div className={`heat-zone heat-main pressure-${snapshot}`}><span>{pressure}</span></div>}
-          {layers.activity && <div className="heat-zone heat-secondary"><span>{data.waterDemand}</span></div>}
-          {layers.carriers && <><button className={`radar-node rn-williston ${activeSignal === "williston" ? "active" : ""}`} onClick={() => setActiveSignal("williston")}><i /><span>Williston</span></button><button className={`radar-node rn-watford ${activeSignal === "watford" ? "active" : ""}`} onClick={() => setActiveSignal("watford")}><i /><span>Watford City</span></button><button className={`radar-node rn-stanley ${activeSignal === "stanley" ? "active" : ""}`} onClick={() => setActiveSignal("stanley")}><i /><span>Stanley</span></button></>}
+          {layers.production && <div className={`heat-zone heat-main pressure-${snapshot}`}><span>{pressure}</span></div>}
+          {layers.pipelines && <div className="pipeline-corridor"><span>{data.pipelineAddressedKbbd.toFixed(1)}k piped</span></div>}
+          {layers.production && <div className="heat-zone heat-secondary"><span>{data.truckConstrainedKbbd.toFixed(1)}k</span></div>}
+          {layers.capacity && <><button className={`radar-node rn-williston ${activeSignal === "williston" ? "active" : ""}`} onClick={() => setActiveSignal("williston")}><i /><span>Williston</span></button><button className={`radar-node rn-watford ${activeSignal === "watford" ? "active" : ""}`} onClick={() => setActiveSignal("watford")}><i /><span>Watford City</span></button><button className={`radar-node rn-stanley ${activeSignal === "stanley" ? "active" : ""}`} onClick={() => setActiveSignal("stanley")}><i /><span>Stanley</span></button></>}
           {layers.swd && <><span className="swd-node swd-one">S</span><span className="swd-node swd-two">S</span><span className="swd-node swd-three">S</span></>}
           <div className="map-coordinate"><span>WILLIAMS</span><span>MCKENZIE</span><span>MOUNTRAIL</span></div>
-          <div className="map-legend"><span><i className="lg-workforce" />Workforce pressure</span><span><i className="lg-capacity" />Registered capacity</span><span><i className="lg-activity" />Activity signal</span></div>
+          <div className="map-legend"><span><i className="lg-workforce" />Truck pressure</span><span><i className="lg-capacity" />Verified capacity</span><span><i className="lg-activity" />Truck-constrained water</span></div>
         </div>
 
         <aside className="signal-panel">
-          <div className="signal-panel-head"><Tag tone="simulated">Simulated alert</Tag><span>RDR-023</span></div>
-          <h3>{activeSignal === "watford" ? "Workforce pressure increasing" : activeSignal === "williston" ? "Available capacity improving" : "Activity signal detected"}</h3>
-          <p>{activeSignal === "watford" ? `Watford City · ${stranded} carrier units remain workforce constrained.` : activeSignal === "williston" ? `${1 + demo.publishedUnits} vacuum units explicitly published to market.` : "Mountrail County modeled activity is above the prior snapshot."}</p>
-          <div className="signal-metric"><span><small>Vacuum demand</small><b>+{data.waterDemand}%</b></span><span><small>Pressure index</small><b>{pressure}/100</b></span></div>
+          <div className="signal-panel-head"><Tag tone="simulated">Modeled alert</Tag><span>RDR-WTR-023</span></div>
+          <h3>{activeSignal === "watford" ? "Truckable water exceeds verified capacity" : activeSignal === "williston" ? "Verified capacity improving" : "Infrastructure gap detected"}</h3>
+          <p>{activeSignal === "watford" ? `Watford City · ${data.truckableLoads} expected truckable loads against ${verifiedCapacityLoads} verified load-equivalents.` : activeSignal === "williston" ? `${1 + demo.publishedUnits} vacuum Capacity Units explicitly published with an expiry window.` : `${data.truckConstrainedKbbd.toFixed(1)}k bbl/day remains modeled as truck-constrained after infrastructure.`}</p>
+          <div className="signal-metric"><span><small>Truck pressure</small><b>{pressure}/100</b></span><span><small>Confidence</small><b>{data.confidence} · {confidenceScore}</b></span></div>
           <MiniBar value={pressure} tone="cyan" />
           <div className="signal-lineage">
-            <small>Signal lineage</small>
-            <span><i />Carrier openings <b>{remainingOpenings}</b></span>
-            <span><i />Unstaffed units <b>{stranded}</b></span>
-            <span><i />Published capacity <b>{1 + demo.publishedUnits}</b></span>
+            <small>Signal lineage · provenance</small>
+            <span><b className="grade grade-b">B</b>DMR / infrastructure records <strong>{data.totalWaterKbbd.toFixed(1)}k bbl/d</strong></span>
+            <span><b className="grade grade-a">A</b>Carrier-dispatch capacity <strong>{verifiedCapacityLoads} loads</strong></span>
+            <span><b className="grade grade-c">C</b>Hiring / inferred signals <strong>{remainingOpenings} openings</strong></span>
+            <span><b className="grade grade-c">C</b>Workforce constraint context <strong>{stranded} units</strong></span>
           </div>
           <p className="signal-message">{data.message}</p>
         </aside>
@@ -1231,6 +1266,11 @@ function RadarSection({ demo }: { demo: DemoState }) {
           <span>{radarSnapshots[2].label}</span>
           <b>{data.label} selected</b>
         </div>
+      </div>
+      <div className="radar-provenance">
+        <DataClassLegend dark />
+        <p>Discovery data never drives marketplace inventory. North Dakota DMR distinguishes piped from trucked SWD movement in operator reporting; Hess Midstream publicly describes 300 miles of water gathering pipeline and about 170,000 bbl/day of 2023 disposal capacity.</p>
+        <span><a href="https://www.dmr.nd.gov/dmr/oilgas/programs/ClassII" target="_blank" rel="noreferrer">ND DMR ↗</a><a href="https://www.hessmidstream.com/operations/gathering/" target="_blank" rel="noreferrer">Hess Midstream ↗</a></span>
       </div>
     </section>
   );
@@ -1244,8 +1284,9 @@ function DispatchModal({ allocations, total, onClose }: { allocations: Record<st
       <div ref={dialogRef} className="dispatch-modal" role="dialog" aria-modal="true" aria-labelledby="dispatch-title">
         <div className="drawer-head"><div><Tag tone="simulated">Preview only</Tag><h3 id="dispatch-title">Dispatch handoff plan</h3><p>No load has been tendered and no rate is binding.</p></div><button className="icon-button" onClick={onClose} aria-label="Close dispatch preview">×</button></div>
         <div className="dispatch-route"><span>Watford City area<small>Pickup · tomorrow 06:00</small></span><i>→</i><span>Prairie Bend SWD<small>Fictional demo destination</small></span></div>
-        <div className="dispatch-table"><div><b>Carrier</b><b>Units</b><b>Readiness</b></div>{exchangeCarriers.filter((carrier) => allocations[carrier.id] > 0).map((carrier) => <div key={carrier.id}><span>{carrier.name}</span><strong>{allocations[carrier.id]}</strong><Tag tone="review">Fit · controls pending</Tag></div>)}</div>
+        <div className="dispatch-table"><div><b>Capacity Unit</b><b>Units</b><b>Readiness</b></div>{capacityUnits.filter((unit) => allocations[unit.id] > 0).map((unit) => <div key={unit.id}><span>{unit.name}</span><strong>{allocations[unit.id]}</strong><Tag tone="lime">A · verified window</Tag></div>)}</div>
         <div className="dispatch-total"><span><b>{total}/8</b> trucks assembled</span><span>40 loads · produced water · 12-hour shift</span></div>
+        <div className="execution-equation"><small>Execution rule</small><b>Executed loads = MIN(verified demand, verified capacity)</b><span>MIN(40 requested, 40 available load-equivalents) = 40 demo loads</span></div>
         <div className="truth-panel"><b>Next production controls</b><p>Carrier acceptance, operating authority, insurance, site qualification, legal review and dispatcher confirmation would be required before tender.</p></div>
         <button className="button button-dark" onClick={onClose}>Return to exchange</button>
       </div>
@@ -1255,7 +1296,7 @@ function DispatchModal({ allocations, total, onClose }: { allocations: Record<st
 
 function ExchangeSection({ demo, setDemo, notify }: { demo: DemoState; setDemo: React.Dispatch<React.SetStateAction<DemoState>>; notify: (message: string) => void }) {
   const [showDispatch, setShowDispatch] = useState(false);
-  const capacities = Object.fromEntries(exchangeCarriers.map((carrier) => [carrier.id, carrier.id === "northline" ? carrier.baseAvailable + demo.publishedUnits : carrier.baseAvailable]));
+  const capacities = Object.fromEntries(capacityUnits.map((unit) => [unit.id, unit.id === "northline" ? unit.baseAvailable + demo.publishedUnits : unit.baseAvailable]));
   const total = Object.values(demo.allocations).reduce((sum, value) => sum + value, 0);
   const needed = 8;
 
@@ -1269,32 +1310,33 @@ function ExchangeSection({ demo, setDemo, notify }: { demo: DemoState; setDemo: 
   return (
     <section className="exchange-section light-section" id="exchange">
       <div className="section-intro exchange-intro">
-        <div><div className="section-kicker">03 · Capacity Exchange</div><h2>Assemble qualified capacity without starting from zero.</h2></div>
-        <div><p>Match equipment, drivers, geography and explicit availability across the carrier network. This prototype previews coordination—not brokerage or binding dispatch.</p><div className="truth-row"><Tag tone="simulated">Simulated marketplace</Tag><span>Rates and performance are fictional</span></div></div>
+        <div><div className="section-kicker">03 · Capacity Exchange</div><h2>Clear verified demand against verified truck-hours.</h2></div>
+        <div><p>Capacity Units combine equipment, assigned drivers, employer verification, SWD access and expiring first-party availability. Public fleet footprints remain discovery context only.</p><div className="truth-row"><Tag tone="simulated">Simulated marketplace</Tag><span>No binding tender · fictional rates and facilities</span></div></div>
       </div>
 
       <div className="exchange-console">
         <div className="load-brief">
-          <div className="load-brief-head"><div><Tag tone="orange">Open requirement</Tag><span>LD-0048 · Demo</span></div></div>
-          <h3>40 loads of produced water</h3>
-          <p>Compatible vacuum capacity required tomorrow.</p>
+          <div className="load-brief-head"><div><Tag tone="orange">Verified demand</Tag><span>LD-0048 · Demo</span></div></div>
+          <h3>40 truckable water loads</h3>
+          <p>Actual hauling request after infrastructure and route constraints.</p>
           <div className="load-route"><span><small>Pickup</small><b>Watford City area</b></span><i><em /></i><span><small>Destination</small><b>Prairie Bend SWD</b></span></div>
-          <dl><div><dt>Start</dt><dd>Tomorrow · 06:00</dd></div><div><dt>Shift</dt><dd>12 hours</dd></div><div><dt>Equipment</dt><dd>Vacuum tanker</dd></div><div><dt>Qualifications</dt><dd>Class A · X · site orientation</dd></div><div><dt>Rate</dt><dd>Request modeled bid</dd></div></dl>
+          <dl><div><dt>Start</dt><dd>Tomorrow · 06:00</dd></div><div><dt>Shift</dt><dd>12 hours</dd></div><div><dt>Equipment</dt><dd>130-bbl vacuum tanker</dd></div><div><dt>Qualifications</dt><dd>Class A · X · employer verified</dd></div><div><dt>Demand source</dt><dd>Operator request · simulated</dd></div><div><dt>SWD access</dt><dd>Route + site compatible</dd></div></dl>
+          <div className="load-demand-proof"><span><small>Total water</small><b>20.0k bbl/d</b></span><i>−</i><span><small>Non-truck movement</small><b>14.1k bbl/d</b></span><i>→</i><span><small>Verified request</small><b>40 loads</b></span></div>
           <div className="load-brief-note"><span>!</span><p>Prairie Bend SWD and all operating records shown are fictional demo data.</p></div>
         </div>
 
         <div className="capacity-results">
           <div className="results-head"><div><small>Compatible capacity</small><h3>3 carriers matched</h3></div><button onClick={() => setDemo((state) => ({ ...state, allocations: { northline: 0, prairie: 0, frontier: 0 } }))}>Reset selection</button></div>
           <div className="carrier-results">
-            {exchangeCarriers.map((carrier) => {
-              const available = capacities[carrier.id];
-              const selected = demo.allocations[carrier.id] || 0;
+            {capacityUnits.map((unit) => {
+              const available = capacities[unit.id];
+              const selected = demo.allocations[unit.id] || 0;
               return (
-                <article className={`carrier-result ${selected ? "selected" : ""}`} key={carrier.id}>
-                  <div className="carrier-score"><strong>{carrier.score}</strong><small>match</small></div>
-                  <div className="carrier-result-copy"><Tag tone="neutral">Demo carrier</Tag><h4>{carrier.name}</h4><p>{carrier.location} · {carrier.distance} mi estimated</p><div><span>{carrier.readiness}</span><span>{carrier.rate} modeled</span></div></div>
-                  <div className="availability"><small>Available</small><b>{available} trucks</b>{carrier.id === "northline" && demo.publishedUnits > 0 && <Tag tone="lime">+{demo.publishedUnits} from Workforce</Tag>}</div>
-                  <div className="stepper" aria-label={`Select ${carrier.name} trucks`}><button onClick={() => changeAllocation(carrier.id, -1)} disabled={selected === 0}>−</button><strong>{selected}</strong><button onClick={() => changeAllocation(carrier.id, 1)} disabled={selected >= available || total >= needed}>+</button></div>
+                <article className={`carrier-result ${selected ? "selected" : ""}`} key={unit.id}>
+                  <div className="carrier-score"><strong>{unit.score}</strong><small>fit</small></div>
+                  <div className="carrier-result-copy"><Tag tone="lime">{unit.grade} · verified operational</Tag><h4>{unit.name}</h4><p>{unit.equipment} · {unit.location} · {unit.distance} mi</p><div><span>{unit.driverState}</span><span>{unit.rate} demo clearing rate</span></div><div className="capacity-unit-meta"><span>{unit.operatingRadius} mi radius</span><span>SWD: {unit.swdAccess.join(" / ")}</span><span>FMCSA footprint {unit.publicFleetFootprint} · discovery only</span></div></div>
+                  <div className="availability"><small>Verified available</small><b>{available} trucks</b><span>{unit.availableWindow}</span><em>{unit.availabilitySource} · {unit.verifiedAt}<br />Expires {unit.expiresAt}</em>{unit.id === "northline" && demo.publishedUnits > 0 && <Tag tone="lime">+{demo.publishedUnits} from Workforce</Tag>}</div>
+                  <div className="stepper" aria-label={`Select ${unit.name} trucks`}><button onClick={() => changeAllocation(unit.id, -1)} disabled={selected === 0}>−</button><strong>{selected}</strong><button onClick={() => changeAllocation(unit.id, 1)} disabled={selected >= available || total >= needed}>+</button></div>
                 </article>
               );
             })}
@@ -1303,10 +1345,11 @@ function ExchangeSection({ demo, setDemo, notify }: { demo: DemoState; setDemo: 
 
         <div className={`assembly-bar ${total === needed ? "complete" : ""}`}>
           <div className="assembly-progress"><div><span>Capacity assembled</span><b>{total} / {needed} trucks</b></div><MiniBar value={(total / needed) * 100} tone="lime" /></div>
-          <div className="assembly-breakdown">{exchangeCarriers.map((carrier) => <span key={carrier.id}>{carrier.name.split(" ")[0]} <b>{demo.allocations[carrier.id] || 0}</b></span>)}</div>
+          <div className="assembly-breakdown">{capacityUnits.map((unit) => <span key={unit.id}>{unit.name.split(" ")[0]} <b>{demo.allocations[unit.id] || 0}</b></span>)}</div>
           <button className="button button-dark" disabled={total !== needed} onClick={() => { setShowDispatch(true); notify("Eight-truck capacity plan assembled."); }}>{total === needed ? "Preview dispatch handoff ↗" : `${needed - total} more trucks needed`}</button>
         </div>
       </div>
+      <div className="exchange-provenance"><DataClassLegend /><p><b>Inventory rule:</b> only Grade A, carrier-submitted availability with a verification time and expiry can be assembled. FMCSA power units, permits, websites and job postings never become marketplace supply.</p></div>
       {showDispatch && <DispatchModal allocations={demo.allocations} total={total} onClose={() => setShowDispatch(false)} />}
     </section>
   );
@@ -1320,7 +1363,7 @@ function EconomicsSection() {
       <div className="economics-grid">
         <article><span>01</span><Tag tone="orange">Placement</Tag><h3>Qualified drivers</h3><strong>$2.5k–$3.5k</strong><small>Proposed retained-driver fee range</small><p>Milestone-aligned around hire, 30-day and 90-day retention.</p><div className="gate"><b>Model gate</b><span>~30 retained placements / year</span></div></article>
         <article><span>02</span><Tag tone="cyan">Subscription</Tag><h3>Radar intelligence</h3><strong>$199–$699+</strong><small>Proposed monthly pricing tiers</small><p>Use internally first; sell only after commercially useful signal quality is proven.</p><div className="gate"><b>Model gate</b><span>~36 paid subscribers</span></div></article>
-        <article><span>03</span><Tag tone="lime">Transaction</Tag><h3>Capacity network</h3><strong>2–5%</strong><small>Proposed transportation-value range</small><p>Activate only after carrier liquidity and legal operating requirements are validated.</p><div className="gate"><b>Model gate</b><span>~34 average active trucks</span></div></article>
+        <article><span>03</span><Tag tone="lime">Transaction</Tag><h3>Capacity network</h3><strong>MIN(D,C)</strong><small>Executed loads = verified demand ∩ verified capacity</small><p>GMV follows actual executed loads and the clearing rate—not gross water volume or public fleet counts.</p><div className="gate"><b>Activation gate</b><span>Verified requests + expiring truck-hours</span></div></article>
       </div>
       <p className="model-disclaimer"><Tag tone="modeled">Modeled</Tag> Gates are evidence-adjusted break-even scenarios from the supplied backtest, not forecasts or market promises.</p>
     </section>
@@ -1331,15 +1374,15 @@ function PartnershipSection() {
   return (
     <section className="partnership-section" id="partnership">
       <div className="partnership-copy">
-        <div className="section-kicker">Built with operators, not around them</div>
-        <h2>Technology is one half of the operating network.</h2>
-        <p>The hard edge of logistics lives in exceptions: trucks break, drivers call out, sites change and customers need answers now. BOL is designed to amplify experienced operators—not replace them.</p>
+        <div className="section-kicker">A 30–60 day truth-building pilot</div>
+        <h2>We create the intelligence. Operators unlock the truth.</h2>
+        <p>BOL can map the market and structure the evidence. A trusted operating partner turns that discovery layer into verified reality through twenty warm calls and a five-to-ten carrier pilot.</p>
         <a className="button button-primary" href="mailto:partnerships@bol-demo.com">Explore partnership <span>↗</span></a>
       </div>
       <div className="partnership-grid">
-        <article className="partner-card partner-card-bol"><span className="partner-number">01</span><Tag tone="orange">BOL brings</Tag><h3>The operating system</h3><ul><li>Product + automation</li><li>Driver acquisition workflows</li><li>Market intelligence</li><li>Capacity infrastructure</li><li>Data system design</li></ul></article>
-        <article className="partner-card partner-card-ops"><span className="partner-number">02</span><Tag tone="lime">Partner brings</Tag><h3>The operating truth</h3><ul><li>Carrier relationships</li><li>Dispatch knowledge</li><li>Rate + customer context</li><li>Regulatory experience</li><li>Exception handling</li></ul></article>
-        <div className="partnership-join"><span>BOL</span><i>+</i><span>OPS</span><b>One network</b></div>
+        <article className="partner-card partner-card-bol"><span className="partner-number">01</span><Tag tone="orange">BOL brings</Tag><h3>The intelligence layer</h3><ul><li>100-carrier discovery database</li><li>FMCSA, DEQ + job-signal enrichment</li><li>Pipeline and SWD constraint analysis</li><li>Prioritized 20–30 call list</li><li>Shared verification data design</li></ul></article>
+        <article className="partner-card partner-card-ops"><span className="partner-number">02</span><Tag tone="lime">Partner brings</Tag><h3>The operating truth</h3><ul><li>Twenty warm industry calls</li><li>Five-to-ten carrier pilot</li><li>Dispatch and rate context</li><li>Interpretation of ambiguous answers</li><li>Exception and relationship judgment</li></ul></article>
+        <div className="partnership-join"><span>BOL</span><i>+</i><span>OPS</span><b>Verified network</b></div>
       </div>
     </section>
   );
@@ -1362,14 +1405,14 @@ export default function BolExperience() {
   useEffect(() => {
     let savedState: DemoState | null = null;
     try {
-      const saved = localStorage.getItem("bol:poc:v2");
+      const saved = localStorage.getItem("bol:poc:v3");
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
         if (isPersistedDemoState(parsed)) savedState = parsed;
-        else localStorage.removeItem("bol:poc:v2");
+        else localStorage.removeItem("bol:poc:v3");
       }
     } catch {
-      try { localStorage.removeItem("bol:poc:v2"); } catch { /* Storage may be unavailable. */ }
+      try { localStorage.removeItem("bol:poc:v3"); } catch { /* Storage may be unavailable. */ }
     }
     const timer = window.setTimeout(() => {
       if (savedState) setDemo(savedState);
@@ -1381,7 +1424,7 @@ export default function BolExperience() {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      localStorage.setItem("bol:poc:v2", JSON.stringify(demo));
+      localStorage.setItem("bol:poc:v3", JSON.stringify(demo));
     } catch {
       // The demo remains usable when storage is unavailable or full.
     }
@@ -1399,7 +1442,7 @@ export default function BolExperience() {
 
   function resetDemo() {
     setDemo(initialDemoState);
-    try { localStorage.removeItem("bol:poc:v2"); } catch { /* Storage may be unavailable. */ }
+    try { localStorage.removeItem("bol:poc:v3"); } catch { /* Storage may be unavailable. */ }
     notify("Demo returned to its original scenario.");
   }
 

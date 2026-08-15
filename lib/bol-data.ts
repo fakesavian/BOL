@@ -10,11 +10,55 @@ export type CandidateStage =
 
 export type ClearanceStatus = "cleared" | "pending" | "failed";
 
+export type DataClass =
+  | "verified-operational"
+  | "authoritative-public"
+  | "inferred-signal";
+
+export type ProvenanceGrade = "A" | "B" | "C";
+
 export type DeploymentClearance = {
   medical: ClearanceStatus;
   mvr: ClearanceStatus;
   drugScreen: ClearanceStatus;
+  clearinghouse: ClearanceStatus;
+  workAuthorization: ClearanceStatus;
   siteOrientation: ClearanceStatus;
+};
+
+export type CapacityUnit = {
+  id: string;
+  name: string;
+  equipment: string;
+  location: string;
+  baseAvailable: number;
+  distance: number;
+  score: number;
+  rate: string;
+  availableWindow: string;
+  operatingRadius: number;
+  swdAccess: string[];
+  driverState: string;
+  compliance: string;
+  availabilitySource: string;
+  verifiedAt: string;
+  expiresAt: string;
+  publicFleetFootprint: number;
+  dataClass: DataClass;
+  grade: ProvenanceGrade;
+};
+
+export type RadarSnapshot = {
+  label: string;
+  totalWaterKbbd: number;
+  pipelineAddressedKbbd: number;
+  otherNonTruckKbbd: number;
+  truckConstrainedKbbd: number;
+  truckableLoads: number;
+  verifiedCapacityLoads: number;
+  confidence: "LOW" | "MEDIUM" | "HIGH";
+  confidenceScore: number;
+  message: string;
 };
 
 export type EvidenceLevel = "verified" | "self-reported" | "carrier-review";
@@ -129,7 +173,7 @@ export const seedCandidates: Candidate[] = [
     availabilityDays: 10,
     desiredPay: "$34/hr",
     stage: "Carrier Review",
-    clearance: { medical: "pending", mvr: "cleared", drugScreen: "pending", siteOrientation: "pending" },
+    clearance: { medical: "pending", mvr: "cleared", drugScreen: "pending", clearinghouse: "pending", workAuthorization: "cleared", siteOrientation: "pending" },
     verifiedKeys: ["cdl", "endorsements", "cdlYears", "tankerYears", "mvr"],
     note: "Strong Permian vacuum experience. Relocation package requested.",
   },
@@ -151,7 +195,7 @@ export const seedCandidates: Candidate[] = [
     availabilityDays: 24,
     desiredPay: "$36/hr",
     stage: "Interview",
-    clearance: { medical: "cleared", mvr: "cleared", drugScreen: "pending", siteOrientation: "cleared" },
+    clearance: { medical: "cleared", mvr: "cleared", drugScreen: "pending", clearinghouse: "pending", workAuthorization: "cleared", siteOrientation: "cleared" },
     verifiedKeys: [
       "cdl",
       "endorsements",
@@ -181,7 +225,7 @@ export const seedCandidates: Candidate[] = [
     availabilityDays: 7,
     desiredPay: "$32/hr",
     stage: "Prequalified",
-    clearance: { medical: "pending", mvr: "cleared", drugScreen: "pending", siteOrientation: "pending" },
+    clearance: { medical: "pending", mvr: "cleared", drugScreen: "pending", clearinghouse: "pending", workAuthorization: "pending", siteOrientation: "pending" },
     verifiedKeys: ["cdl", "cdlYears", "tankerYears", "mvr"],
     note: "High fit, but Hazmat/X endorsements are required before placement.",
   },
@@ -203,7 +247,7 @@ export const seedCandidates: Candidate[] = [
     availabilityDays: 14,
     desiredPay: "$30/hr",
     stage: "Applied",
-    clearance: { medical: "pending", mvr: "pending", drugScreen: "pending", siteOrientation: "pending" },
+    clearance: { medical: "pending", mvr: "pending", drugScreen: "pending", clearinghouse: "pending", workAuthorization: "pending", siteOrientation: "pending" },
     verifiedKeys: ["cdl", "endorsements", "cdlYears"],
     note: "Tanker hours and equipment transferability need carrier review.",
   },
@@ -225,7 +269,7 @@ export const seedCandidates: Candidate[] = [
     availabilityDays: 4,
     desiredPay: "$35/hr",
     stage: "Conditional Hire",
-    clearance: { medical: "pending", mvr: "cleared", drugScreen: "pending", siteOrientation: "cleared" },
+    clearance: { medical: "pending", mvr: "cleared", drugScreen: "pending", clearinghouse: "pending", workAuthorization: "cleared", siteOrientation: "cleared" },
     verifiedKeys: [
       "cdl",
       "endorsements",
@@ -258,7 +302,7 @@ export const jordanCandidate: Candidate = {
   availabilityDays: 9,
   desiredPay: "$34/hr",
   stage: "Applied",
-  clearance: { medical: "pending", mvr: "pending", drugScreen: "pending", siteOrientation: "pending" },
+  clearance: { medical: "pending", mvr: "pending", drugScreen: "pending", clearinghouse: "pending", workAuthorization: "pending", siteOrientation: "pending" },
   verifiedKeys: ["cdl", "endorsements"],
   note: "Application submitted from the shared driver profile. Evidence review required.",
 };
@@ -498,36 +542,69 @@ export const driverJobs = [
   },
 ];
 
-export const exchangeCarriers = [
+export const capacityUnits: CapacityUnit[] = [
   {
     id: "northline",
     name: "Northline Vacuum Services",
+    equipment: "130-bbl vacuum tanker",
     location: "Watford City",
     baseAvailable: 1,
     distance: 18,
     score: 96,
     rate: "$325/load",
-    readiness: "All drivers qualified",
+    availableWindow: "Tomorrow · 06:00–18:00",
+    operatingRadius: 55,
+    swdAccess: ["Prairie Bend", "Blue Butte"],
+    driverState: "Assigned · verified for onboarding",
+    compliance: "Employer/C-TPA verification complete",
+    availabilitySource: "Carrier dispatch",
+    verifiedAt: "07:42 today",
+    expiresAt: "19:42 today",
+    publicFleetFootprint: 12,
+    dataClass: "verified-operational",
+    grade: "A",
   },
   {
     id: "prairie",
     name: "Prairie Ridge Hauling",
+    equipment: "130-bbl vacuum tanker",
     location: "Williston",
     baseAvailable: 3,
     distance: 42,
     score: 91,
     rate: "$338/load",
-    readiness: "3 qualified drivers",
+    availableWindow: "Tomorrow · 06:00–18:00",
+    operatingRadius: 70,
+    swdAccess: ["Prairie Bend", "Trenton South"],
+    driverState: "3 assigned · employer verified",
+    compliance: "Employer/C-TPA verification complete",
+    availabilitySource: "Carrier dispatch",
+    verifiedAt: "07:36 today",
+    expiresAt: "19:36 today",
+    publicFleetFootprint: 18,
+    dataClass: "verified-operational",
+    grade: "A",
   },
   {
     id: "frontier",
     name: "Frontier Basin Carriers",
+    equipment: "130-bbl vacuum tanker",
     location: "Alexander",
     baseAvailable: 4,
     distance: 31,
     score: 89,
     rate: "$330/load",
-    readiness: "4 qualified drivers",
+    availableWindow: "Tomorrow · 06:00–18:00",
+    operatingRadius: 60,
+    swdAccess: ["Prairie Bend", "Alexander East"],
+    driverState: "4 assigned · employer verified",
+    compliance: "Employer/C-TPA verification complete",
+    availabilitySource: "Carrier dispatch",
+    verifiedAt: "07:51 today",
+    expiresAt: "19:51 today",
+    publicFleetFootprint: 20,
+    dataClass: "verified-operational",
+    grade: "A",
   },
 ];
 
@@ -538,24 +615,42 @@ export const historicalMetrics = [
   { label: "West ND truck-driver LQ", value: "3.12×", unit: "2023 BLS", status: "Historical" },
 ];
 
-export const radarSnapshots = [
+export const radarSnapshots: RadarSnapshot[] = [
   {
     label: "Week 1",
-    waterDemand: 14,
-    pressure: 54,
-    message: "Baseline modeled vacuum demand",
+    totalWaterKbbd: 18.4,
+    pipelineAddressedKbbd: 12.9,
+    otherNonTruckKbbd: 0.9,
+    truckConstrainedKbbd: 4.6,
+    truckableLoads: 36,
+    verifiedCapacityLoads: 35,
+    confidence: "MEDIUM",
+    confidenceScore: 68,
+    message: "Modeled truckable demand is near verified capacity.",
   },
   {
     label: "Week 2",
-    waterDemand: 19,
-    pressure: 68,
-    message: "Hiring pressure rising west of Watford City",
+    totalWaterKbbd: 19.1,
+    pipelineAddressedKbbd: 13,
+    otherNonTruckKbbd: 1,
+    truckConstrainedKbbd: 5.1,
+    truckableLoads: 40,
+    verifiedCapacityLoads: 34,
+    confidence: "MEDIUM",
+    confidenceScore: 74,
+    message: "Truck-constrained volume is rising while reported capacity tightens.",
   },
   {
     label: "Week 3",
-    waterDemand: 23,
-    pressure: 81,
-    message: "Modeled demand exceeds registered available capacity",
+    totalWaterKbbd: 20,
+    pipelineAddressedKbbd: 13.1,
+    otherNonTruckKbbd: 1,
+    truckConstrainedKbbd: 5.9,
+    truckableLoads: 46,
+    verifiedCapacityLoads: 32,
+    confidence: "HIGH",
+    confidenceScore: 87,
+    message: "Verified truckable loads exceed time-bounded carrier capacity.",
   },
 ];
 

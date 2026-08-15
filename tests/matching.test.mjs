@@ -3,10 +3,13 @@ import test from "node:test";
 
 import {
   canAdvanceCandidate,
+  capacityUnits,
   calculateMatch,
   defaultRequisition,
   driverMarketSignals,
+  isDeploymentCleared,
   publicDriverDiscovery,
+  radarSnapshots,
   seedCandidates,
 } from "../lib/bol-data.ts";
 
@@ -29,7 +32,7 @@ test("driver research remains observation-only until consent", () => {
 
 test("a fully compatible candidate receives an explainable eligible result", () => {
   const seeded = seedCandidates.find((item) => item.id === "cand-ava");
-  const candidate = { ...seeded, clearance: { medical: "cleared", mvr: "cleared", drugScreen: "cleared", siteOrientation: "cleared" }, verifiedKeys: [...seeded.verifiedKeys, "medical", "screening", "siteOrientation"] };
+  const candidate = { ...seeded, clearance: { medical: "cleared", mvr: "cleared", drugScreen: "cleared", clearinghouse: "cleared", workAuthorization: "cleared", siteOrientation: "cleared" }, verifiedKeys: [...seeded.verifiedKeys, "medical", "screening", "clearinghouse", "workAuthorization", "siteOrientation"] };
   const match = calculateMatch(candidate, defaultRequisition);
 
   assert.equal(match.score, 100);
@@ -49,11 +52,40 @@ test("pending deployment evidence keeps a strong candidate conditional", () => {
 
 test("a missing hard endorsement can never advance into assignment", () => {
   const seeded = seedCandidates.find((item) => item.id === "cand-elena");
-  const candidate = { ...seeded, clearance: { medical: "cleared", mvr: "cleared", drugScreen: "cleared", siteOrientation: "cleared" } };
+  const candidate = { ...seeded, clearance: { medical: "cleared", mvr: "cleared", drugScreen: "cleared", clearinghouse: "cleared", workAuthorization: "cleared", siteOrientation: "cleared" } };
 
   assert.equal(canAdvanceCandidate(candidate, defaultRequisition, "Conditional Hire"), false);
   assert.equal(canAdvanceCandidate(candidate, defaultRequisition, "Cleared"), false);
   assert.equal(canAdvanceCandidate(candidate, defaultRequisition, "Assigned"), false);
+});
+
+test("commercial eligibility stays pending until regulated outcomes are recorded", () => {
+  const seeded = seedCandidates.find((item) => item.id === "cand-ava");
+  const candidate = {
+    ...seeded,
+    clearance: { medical: "cleared", mvr: "cleared", drugScreen: "cleared", clearinghouse: "pending", workAuthorization: "pending", siteOrientation: "cleared" },
+  };
+
+  assert.equal(isDeploymentCleared(candidate), false);
+  assert.equal(canAdvanceCandidate(candidate, defaultRequisition, "Cleared"), false);
+  assert.equal(canAdvanceCandidate(candidate, defaultRequisition, "Assigned"), false);
+});
+
+test("Radar reconciles produced water to truck-constrained volume", () => {
+  for (const snapshot of radarSnapshots) {
+    const reconciled = snapshot.totalWaterKbbd - snapshot.pipelineAddressedKbbd - snapshot.otherNonTruckKbbd;
+    assert.ok(Math.abs(reconciled - snapshot.truckConstrainedKbbd) < 0.001);
+    assert.ok(snapshot.truckableLoads > 0);
+    assert.ok(snapshot.verifiedCapacityLoads > 0);
+  }
+});
+
+test("marketplace inventory is made only of expiring Grade A Capacity Units", () => {
+  assert.ok(capacityUnits.length >= 3);
+  assert.ok(capacityUnits.every((unit) => unit.grade === "A"));
+  assert.ok(capacityUnits.every((unit) => unit.dataClass === "verified-operational"));
+  assert.ok(capacityUnits.every((unit) => unit.availabilitySource === "Carrier dispatch"));
+  assert.ok(capacityUnits.every((unit) => unit.verifiedAt && unit.expiresAt && unit.availableWindow));
 });
 
 test("preferred Bakken experience can lower fit without becoming a blocker", () => {

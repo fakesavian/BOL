@@ -43,6 +43,10 @@ test("removes the disposable starter and keeps provenance language in source", a
   assert.match(experience, /Historical \+ modeled/);
   assert.match(experience, /No government or live screening integrations/);
   assert.match(experience, /Simulated marketplace/);
+  assert.match(experience, /Expected Truckable Water/);
+  assert.match(experience, /Discovery data never drives marketplace inventory/);
+  assert.match(experience, /Commercial eligibility verification is pending/);
+  assert.match(experience, /Capacity Unit/);
   assert.match(experience, /Availability unknown/);
   assert.match(experience, /does not scrape, store or infer protected Clearinghouse status/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
