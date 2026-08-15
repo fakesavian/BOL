@@ -124,6 +124,50 @@ export type MatchResult = {
   criteria: CriterionResult[];
 };
 
+/**
+ * One demo world: the carrier a visitor operates in Workforce is the same legal
+ * entity that appears as verified capacity in Radar and as a Capacity Unit in
+ * Exchange. Any new surface that credits "the carrier" must read this record
+ * rather than repeating a name.
+ */
+export const homeCarrier = {
+  name: "Northline Vacuum Services",
+  initials: "NV",
+  location: "Watford City, ND",
+  fleetSize: 12,
+  /** Marketplace Capacity Unit in `capacityUnits`. */
+  exchangeUnitId: "northline",
+  /** Verified-capacity record in `radar-data.carrierCapacities`. */
+  radarCarrierId: "carrier-02",
+} as const;
+
+/** The specific asset a visitor reactivates in the Workforce demo. */
+export const featuredTruck = {
+  id: "V-104",
+  equipment: "130-bbl vacuum tanker",
+  operatingArea: "Watford City",
+} as const;
+
+/**
+ * Modeled stranded-revenue example. Kept as inputs rather than a headline
+ * number so an operator can check the cycle-time assumption instead of being
+ * asked to trust a figure: a 12-hour produced-water shift with 30–55 mile SWD
+ * runs supports roughly four to five loads per truck per day.
+ */
+export const strandedEconomics = {
+  loadsPerTruckDayLow: 4,
+  loadsPerTruckDayHigh: 5,
+  daysPerWeek: 6,
+  /** Matches the Northline Capacity Unit's modeled clearing rate. */
+  clearingRate: 325,
+} as const;
+
+export function strandedWeeklyBilling(trucks: number) {
+  const { loadsPerTruckDayLow, loadsPerTruckDayHigh, daysPerWeek, clearingRate } = strandedEconomics;
+  const week = (loads: number) => trucks * loads * daysPerWeek * clearingRate;
+  return { low: week(loadsPerTruckDayLow), high: week(loadsPerTruckDayHigh) };
+}
+
 export const pipelineStages: CandidateStage[] = [
   "Applied",
   "Prequalified",
@@ -513,8 +557,8 @@ export const driverJobs = [
   {
     id: "job-vac-14",
     title: "Vacuum Truck Driver — Nights",
-    carrier: "Northern Basin Transport",
-    location: "Watford City, ND",
+    carrier: homeCarrier.name,
+    location: homeCarrier.location,
     pay: "$31–$36/hr",
     rotation: "14/7",
     score: 93,

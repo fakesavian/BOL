@@ -25,30 +25,42 @@ test("server-renders the BOL product narrative and demo shell", async () => {
   const html = await response.text();
   assert.match(html, /<title>BOL — The Operating Network for Bakken Logistics · BOL<\/title>/i);
   assert.match(html, /The Bakken moves when capacity is visible\./);
-  assert.match(html, /Turn a labor bottleneck into deployed fleet\./);
+  assert.match(html, /Put qualified drivers into revenue-ready Bakken trucks\./);
   assert.match(html, /Bakken Radar/);
   assert.match(html, /Capacity Exchange/);
+  assert.match(html, /Every barrel creates a logistics decision\./);
+  assert.match(html, /Production is not trucking demand\./);
   assert.match(html, /Synthetic operational data/);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape|react-loading-skeleton/i);
 });
 
 test("removes the disposable starter and keeps provenance language in source", async () => {
-  const [page, experience, packageJson] = await Promise.all([
+  const [page, experience, radar, packageJson] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/BolExperience.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/BakkenRadar.tsx", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
   ]);
 
   assert.match(page, /<BolExperience \/>/);
-  assert.match(experience, /Historical \+ modeled/);
+  assert.match(experience, /Modeled \/ demo/);
   assert.match(experience, /No government or live screening integrations/);
   assert.match(experience, /Simulated marketplace/);
-  assert.match(experience, /Expected Truckable Water/);
-  assert.match(experience, /Discovery data never drives marketplace inventory/);
+  // The water model and its provenance rule live in the Radar product itself.
+  assert.match(radar, /Expected Truckable Water/);
+  assert.match(radar, /never silently become marketplace availability/);
+  assert.match(radar, /North Dakota DMR/);
+  assert.match(radar, /FMCSA/);
+  assert.match(experience, /never become marketplace supply/);
   assert.match(experience, /Commercial eligibility verification is pending/);
   assert.match(experience, /Capacity Unit/);
   assert.match(experience, /Availability unknown/);
   assert.match(experience, /does not scrape, store or infer protected Clearinghouse status/);
+  assert.match(experience, /Modeled operating example/);
+  assert.match(experience, /Public fleet footprint/);
+  assert.match(experience, /Verified available capacity/);
+  assert.doesNotMatch(experience, /bol-demo\.com/);
+  assert.doesNotMatch(experience, /retained placements \/ year/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
   await assert.rejects(access(new URL("../app/_sites-preview/", import.meta.url)));
 });

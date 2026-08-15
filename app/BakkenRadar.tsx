@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from "maplibre-gl";
 import type { Feature, FeatureCollection, Point } from "geojson";
+import { homeCarrier } from "../lib/bol-data";
 import {
   carrierCapacities,
   pipelineSegments,
@@ -102,16 +103,21 @@ function buildPressureData(weekIndex: number) {
 }
 
 function buildCapacityData(weekIndex: number, publishedUnits: number) {
-  return fc(carrierCapacities.map((carrier, index) => pointFeature(carrier.location, {
-    id: carrier.carrierId,
-    name: carrier.carrierName,
-    equipment: carrier.equipmentType,
-    trucks: carrier.availableTrucks + (index === 0 ? publishedUnits : 0),
-    loads: carrier.weeklyLoadsPerDay[weekIndex] + (index === 0 ? publishedUnits * 4 : 0),
-    source: carrier.verificationSource,
-    verifiedAt: carrier.verifiedAt,
-    expiresAt: carrier.expiresAt,
-  })));
+  return fc(carrierCapacities.map((carrier) => {
+    // Only the carrier the visitor operates in Workforce gains capacity, and
+    // only from units whose availability was explicitly published.
+    const gained = carrier.carrierId === homeCarrier.radarCarrierId ? publishedUnits : 0;
+    return pointFeature(carrier.location, {
+      id: carrier.carrierId,
+      name: carrier.carrierName,
+      equipment: carrier.equipmentType,
+      trucks: carrier.availableTrucks + gained,
+      loads: carrier.weeklyLoadsPerDay[weekIndex] + gained * 4,
+      source: carrier.verificationSource,
+      verifiedAt: carrier.verifiedAt,
+      expiresAt: carrier.expiresAt,
+    });
+  }));
 }
 
 function popupCard(title: string, rows: Array<[string, string]>, accent = "") {
@@ -481,11 +487,14 @@ export default function BakkenRadar({ publishedUnits, remainingOpenings, strande
               <div className="water-math-result"><span>Capacity gap <small>{effectiveCapacityGapPercent}% above verified capacity</small></span><b>{formatBbl(effectiveCapacityGap)} <em>bbl/d</em></b></div>
             </article>
             <article className="radar-provenance-card">
-              <div className="provenance-title"><span>Provenance</span><small>Confidence classes</small></div>
-              <div><b className="grade-a">A</b><span><strong>Carrier Dispatch Capacity</strong><small>First-party input · {selectedMetrics.verifiedLoadsPerDay + publishedUnits * 4} verified loads/day</small></span><em>38m ago</em></div>
-              <div><b className="grade-b">B</b><span><strong>Public Infrastructure Records</strong><small>Pipelines · SWDs · permits</small></span><em>Current</em></div>
-              <div><b className="grade-c">C</b><span><strong>Hiring Signals</strong><small>{remainingOpenings} openings · indicator only</small></span><em>Inferred</em></div>
+              <div className="provenance-title"><span>Provenance</span><small>Source classes</small></div>
+              <div><b className="grade-a">A</b><span><strong>Carrier Dispatch</strong><small>Verified time-bounded capacity · {selectedMetrics.verifiedLoadsPerDay + publishedUnits * 4} loads/day</small></span><em>38m ago</em></div>
+              <div><b className="grade-b">B</b><span><strong>North Dakota DMR</strong><small>Production and well activity</small></span><em>Monthly</em></div>
+              <div><b className="grade-b">B</b><span><strong>North Dakota DEQ</strong><small>Disposal and transporter infrastructure</small></span><em>Current</em></div>
+              <div><b className="grade-b">B</b><span><strong>FMCSA</strong><small>Carrier discovery footprint · never availability</small></span><em>Current</em></div>
+              <div><b className="grade-c">C</b><span><strong>Hiring Signals</strong><small>{remainingOpenings} openings · inference only</small></span><em>Inferred</em></div>
               <div><b className="grade-c">C</b><span><strong>Workforce Context</strong><small>{strandedUnits} units constrained · not idle trucks</small></span><em>Inferred</em></div>
+              <p className="provenance-rule">Public sources are discovery and context. They never silently become marketplace availability.</p>
             </article>
           </>
         ) : (

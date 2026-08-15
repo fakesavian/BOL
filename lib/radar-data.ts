@@ -146,7 +146,9 @@ export const swdFacilities: SWDFacility[] = [
 
 export const carrierCapacities: CarrierCapacity[] = [
   { carrierId: "carrier-01", carrierName: "Frontier Vacuum Services", location: [-103.438, 47.856], equipmentType: "130-bbl vacuum trailers", availableTrucks: 5, weeklyLoadsPerDay: [13, 12, 12, 11, 13, 10, 12], verificationSource: "First-party carrier input", verifiedAt: "38 min ago", expiresAt: "Today · 18:00 CT" },
-  { carrierId: "carrier-02", carrierName: "Northline Water Hauling", location: [-103.315, 47.79], equipmentType: "Vacuum trucks", availableTrucks: 4, weeklyLoadsPerDay: [11, 10, 9, 9, 10, 8, 9], verificationSource: "First-party carrier input", verifiedAt: "52 min ago", expiresAt: "Today · 20:00 CT" },
+  // The Workforce demo carrier. Publishing a Capacity Unit in Phase 1 credits
+  // this record, so the name must stay in step with `bol-data.homeCarrier`.
+  { carrierId: "carrier-02", carrierName: "Northline Vacuum Services", location: [-103.315, 47.79], equipmentType: "130-bbl vacuum tankers", availableTrucks: 4, weeklyLoadsPerDay: [11, 10, 9, 9, 10, 8, 9], verificationSource: "First-party carrier input", verifiedAt: "38 min ago", expiresAt: "Today · 20:00 CT" },
   { carrierId: "carrier-03", carrierName: "Prairie Basin Transport", location: [-103.09, 47.905], equipmentType: "130-bbl vacuum trailers", availableTrucks: 5, weeklyLoadsPerDay: [12, 12, 11, 10, 11, 10, 12], verificationSource: "First-party carrier input", verifiedAt: "1 hr ago", expiresAt: "Tomorrow · 06:00 CT" },
   { carrierId: "carrier-04", carrierName: "MonDak Environmental", location: [-103.625, 48.105], equipmentType: "Vacuum trucks", availableTrucks: 6, weeklyLoadsPerDay: [16, 17, 18, 18, 17, 16, 17], verificationSource: "First-party carrier input", verifiedAt: "24 min ago", expiresAt: "Today · 22:00 CT" },
   { carrierId: "carrier-05", carrierName: "Mountrail Fluid Logistics", location: [-102.985, 48.255], equipmentType: "Vacuum trailers", availableTrucks: 5, weeklyLoadsPerDay: [15, 14, 16, 15, 16, 14, 15], verificationSource: "First-party carrier input", verifiedAt: "46 min ago", expiresAt: "Today · 19:00 CT" },
