@@ -1,35 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useMotionAllowed } from "./motion";
 import { sceneAt, type Scene, type Sequence } from "../lib/story";
-
-/**
- * When the scenes are stacked rather than pinned. Must stay in step with the
- * matching `@media` block in globals.css: below 820px the two-column stage
- * cannot fit a 100vh frame, and reduced motion opts out by request.
- */
-const STATIC_SEQUENCE = "(prefers-reduced-motion: reduce), (max-width: 820px)";
-
-/** Narrow screens stack regardless of motion preference — the stage cannot fit. */
-const TOO_NARROW = "(max-width: 820px)";
-
-/**
- * `?motion=full` previews the pinned sequence on a machine that has reduced
- * motion enabled system-wide, so the cinematic layer can be reviewed without
- * changing an OS accessibility setting. It never overrides the width fallback,
- * and it is opt-in per URL — the default still respects the preference.
- */
-function prefersForcedMotion() {
-  return new URLSearchParams(window.location.search).get("motion") === "full";
-}
 
 /**
  * Scroll-controlled scene progression.
  *
  * The markup is identical in both modes: a tall container with a
  * `position: sticky` stage inside it. CSS un-pins the stage and stacks the
- * scenes whenever STATIC_SEQUENCE matches, and this hook simply does not run,
- * so there is no hydration flash and no second code path to keep correct.
+ * scenes when motion is off, and this hook simply does not run, so there is no
+ * second code path to keep correct.
  *
  * Progress is measured from the container's rect every frame rather than
  * accumulated from scroll deltas, which is what makes the sequence reversible:
@@ -41,17 +22,8 @@ function useSceneProgress(
   sceneCount: number,
 ) {
   const [active, setActive] = useState(0);
-  const [stacked, setStacked] = useState(false);
-
-  useEffect(() => {
-    const forced = prefersForcedMotion();
-    if (forced) document.documentElement.dataset.motion = "full";
-    const query = window.matchMedia(forced ? TOO_NARROW : STATIC_SEQUENCE);
-    const sync = () => setStacked(query.matches);
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
+  const motion = useMotionAllowed();
+  const stacked = !motion;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -187,11 +159,6 @@ export default function CinematicSequence({ sequence }: { sequence: Sequence }) 
               <SceneReadout scene={scene} />
             </div>
 
-            {scene.word && (
-              <span className="cine-word" aria-hidden="true">
-                {scene.word}
-              </span>
-            )}
             {scene.stamp && <span className="cine-stamp">{scene.stamp}</span>}
           </article>
         ))}

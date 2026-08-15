@@ -34,6 +34,8 @@ import {
   storyZone,
 } from "../lib/story";
 import BakkenRadar from "./BakkenRadar";
+import HeroMap from "./HeroMap";
+import { Reveal, Ticker } from "./Reveal";
 import CinematicSequence from "./CinematicSequence";
 
 
@@ -225,7 +227,7 @@ function SiteHeader() {
   );
 }
 
-function HeroFilm() {
+function HeroStage() {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -237,6 +239,8 @@ function HeroFilm() {
       (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
     );
 
+    // The poster carries the same frame, so a paused video costs the visitor
+    // nothing on a metered connection or with motion turned down.
     if (reduceMotion || saveData) {
       video.pause();
       return;
@@ -244,11 +248,8 @@ function HeroFilm() {
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          void video.play().catch(() => undefined);
-        } else {
-          video.pause();
-        }
+        if (entry.isIntersecting) void video.play().catch(() => undefined);
+        else video.pause();
       },
       { threshold: 0.12 },
     );
@@ -258,19 +259,13 @@ function HeroFilm() {
   }, []);
 
   return (
-    <div className="hero-film" aria-hidden="true">
-      {/* The source is already resized and compressed specifically for this fixed decorative layer. */}
+    <div className="hero-stage" aria-hidden="true">
+      {/* Pre-sized and compressed for this fixed full-bleed layer. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        className="hero-film-poster"
-        src="/media/bol-bakken-hero-poster.webp"
-        alt=""
-        width="1800"
-        height="1005"
-      />
+      <img className="hero-stage-poster" src="/media/bol-bakken-hero-poster.webp" alt="" width="1800" height="1005" />
       <video
         ref={videoRef}
-        className="hero-film-video"
+        className="hero-stage-video"
         autoPlay
         muted
         loop
@@ -280,98 +275,68 @@ function HeroFilm() {
       >
         <source src="/media/bol-bakken-hero-loop.mp4" type="video/mp4" />
       </video>
-    </div>
-  );
-}
-
-function HeroNetwork() {
-  return (
-    <div className="hero-network" aria-label="Simulated Bakken operating network">
-      <HeroFilm />
-      <div className="network-sky" />
-      <div className="network-grid" />
-      <div className="terrain terrain-one" />
-      <div className="terrain terrain-two" />
-      <div className="route route-one"><i /></div>
-      <div className="route route-two"><i /></div>
-      <div className="route route-three"><i /></div>
-
-      <div className="map-node node-williston">
-        <i />
-        <span><b>Williston</b><small>18 active units</small></span>
-      </div>
-      <div className="map-node node-watford">
-        <i />
-        <span><b>Watford City</b><small>Workforce pressure</small></span>
-      </div>
-      <div className="map-node node-stanley">
-        <i />
-        <span><b>Stanley</b><small>7 available units</small></span>
-      </div>
-
-      <div className="hero-status-card hero-status-main">
-        <div className="status-card-top">
-          <span className="signal-dot" />
-          <span>Fleet deployment</span>
-          <Tag tone="simulated">Simulated</Tag>
-        </div>
-        <strong>75%</strong>
-        <MiniBar value={75} />
-        <div className="status-split">
-          <span><b>12</b> trucks</span>
-          <span><b>9</b> staffed</span>
-          <span className="warning-copy"><b>3</b> constrained</span>
-        </div>
-      </div>
-
-      <div className="hero-status-card hero-status-alert">
-        <span className="status-icon">!</span>
-        <span>
-          <small>Capacity signal</small>
-          <b>Vacuum demand +23%</b>
-          <em>Modeled · McKenzie County</em>
-        </span>
-      </div>
-
-      <div className="hero-caption">
-        <span>47.78° N</span>
-        <span>103.28° W</span>
-        <span>Operating view · 06:40 CST</span>
-      </div>
+      <div className="hero-stage-scrim" />
     </div>
   );
 }
 
 function Hero() {
+  const billing = strandedWeeklyBilling(CONSTRAINED_UNITS);
+  const low = Math.round(billing.low / 1000);
+  const high = Math.round(billing.high / 1000);
+
   return (
     <section className="hero" id="top">
+      <HeroStage />
       <SiteHeader />
-      <div className="hero-copy">
-        <div className="eyebrow"><span /> Bakken operating network</div>
-        <h1>The Bakken moves when capacity is visible.</h1>
-        <p>Infrastructure decides what has to move by truck. Verification decides what can.</p>
 
-        <div className="hero-today">
-          <span className="hero-today-flag">Available today</span>
-          <b>Qualified driver + fleet activation</b>
-          <p>Put drivers into revenue-ready Bakken trucks that cannot bill without one.</p>
-          <ol className="hero-progression" aria-label="Product progression">
-            <li className="now"><i />Workforce</li>
-            <li><i />Radar</li>
-            <li><i />Exchange</li>
-          </ol>
+      <div className="hero-inner">
+        <div className="hero-copy">
+          <div className="eyebrow"><span /> Bakken operating network</div>
+          <h1>
+            The Bakken moves when capacity is <em>visible</em>.
+          </h1>
+          <p className="hero-lede">
+            Infrastructure decides what has to move by truck. Verification decides what can.
+          </p>
+
+          <div className="hero-today">
+            <span className="hero-today-flag">Available today</span>
+            <b>Qualified driver + fleet activation</b>
+            <p>Put drivers into revenue-ready Bakken trucks that cannot bill without one.</p>
+            <ol className="hero-progression" aria-label="Product progression">
+              <li className="now"><i />Workforce</li>
+              <li><i />Radar</li>
+              <li><i />Exchange</li>
+            </ol>
+          </div>
+
+          <div className="hero-actions">
+            <a className="button button-primary" href="#workforce">
+              Launch Workforce demo <span>↗</span>
+            </a>
+            <a className="button button-ghost" href="#sequence-field">
+              Experience the network <span>↓</span>
+            </a>
+          </div>
         </div>
 
-        <div className="hero-actions">
-          <a className="button button-primary" href="#workforce">
-            Launch Workforce demo <span>↗</span>
-          </a>
-          <a className="button button-ghost" href="#sequence-field">
-            Experience the network <span>↓</span>
-          </a>
+        <div className="hero-panel">
+          <HeroMap />
+          <div className="hero-proof">
+            <article>
+              <small>Revenue-ready, no driver</small>
+              <strong><Ticker value={String(CONSTRAINED_UNITS)} /> trucks</strong>
+            </article>
+            <article className="hero-proof-alert">
+              <small>Billing unavailable</small>
+              <strong>{"$"}{low}K–{"$"}{high}K<em>/wk</em></strong>
+            </article>
+            <p>Modeled operating example · not actual customer revenue</p>
+          </div>
         </div>
       </div>
-      <HeroNetwork />
+
       <div className="hero-footnote">
         <span>01 / OPERATING MODEL</span>
         <p>See the labor constraint. Activate the truck. Reveal the network.</p>
@@ -495,13 +460,13 @@ function MarketEvidence() {
 
       <div className="evidence-metrics">
         {historicalMetrics.map((metric, index) => (
-          <article className={`evidence-metric evidence-metric-${index + 1}`} key={metric.label}>
+          <Reveal as="article" index={index} className={`evidence-metric evidence-metric-${index + 1}`} key={metric.label}>
             <div className="metric-icon"><span>{index + 1}</span></div>
             <Tag tone={metric.status === "Historical" ? "historical" : "modeled"}>{metric.status}</Tag>
             <p>{metric.label}</p>
-            <strong>{metric.value}</strong>
+            <strong><Ticker value={metric.value} /></strong>
             <small>{metric.unit}</small>
-          </article>
+          </Reveal>
         ))}
       </div>
       <p className="source-note">
@@ -897,10 +862,10 @@ function CarrierWorkspace({
         {view === "command" && (
           <>
             <div className="command-metrics">
-              <article><small>Active openings</small><strong>{totalOpenSeats}</strong><span>Across {demo.requisitions.length} requirements</span></article>
-              <article><small>Ready for review</small><strong>{demo.candidates.filter((item) => item.stage === "Carrier Review").length}</strong><span>1 high-fit candidate</span></article>
-              <article className="metric-alert"><small>Workforce constrained</small><strong>{stranded}</strong><span>of {homeCarrier.fleetSize} fleet units</span></article>
-              <article><small>90-day retention</small><strong>86%</strong><span>Simulated · trailing cohort</span></article>
+              <Reveal as="article"><small>Active openings</small><strong><Ticker value={String(totalOpenSeats)} /></strong><span>Across {demo.requisitions.length} requirements</span></Reveal>
+              <Reveal as="article" index={1}><small>Ready for review</small><strong><Ticker value={String(demo.candidates.filter((item) => item.stage === "Carrier Review").length)} /></strong><span>1 high-fit candidate</span></Reveal>
+              <Reveal as="article" index={2} className="metric-alert"><small>Workforce constrained</small><strong><Ticker value={String(stranded)} /></strong><span>of {homeCarrier.fleetSize} fleet units</span></Reveal>
+              <Reveal as="article" index={3}><small>90-day retention</small><strong><Ticker value="86%" /></strong><span>Simulated · trailing cohort</span></Reveal>
             </div>
 
             <div className="command-grid">
@@ -1307,10 +1272,10 @@ function ExchangeSection({ demo, setDemo, notify }: { demo: DemoState; setDemo: 
       </div>
 
       <div className="inventory-contrast">
-        <article className="contrast-card contrast-public">
+        <Reveal as="article" className="contrast-card contrast-public">
           <span className="contrast-flag">What public records show</span>
           <h3>Public fleet footprint</h3>
-          <strong>{publicFleetTotal}<em> power units</em></strong>
+          <strong><Ticker value={String(publicFleetTotal)} /><em> power units</em></strong>
           <dl>
             <div><dt>Source</dt><dd>FMCSA registration</dd></div>
             <div><dt>Tells you</dt><dd>A carrier exists and roughly how large</dd></div>
@@ -1318,14 +1283,14 @@ function ExchangeSection({ demo, setDemo, notify }: { demo: DemoState; setDemo: 
             <div><dt>Can be booked</dt><dd className="no">No</dd></div>
           </dl>
           <p>Registration is discovery. It says nothing about which trucks are free tomorrow, who is qualified to drive them, or which disposal wells they can reach.</p>
-        </article>
+        </Reveal>
 
         <div className="contrast-versus" aria-hidden="true"><span>does not mean</span></div>
 
-        <article className="contrast-card contrast-verified">
+        <Reveal as="article" index={1} className="contrast-card contrast-verified">
           <span className="contrast-flag">What a dispatcher confirmed</span>
           <h3>Verified available capacity</h3>
-          <strong>{verifiedTrucksTotal}<em> vacuum trucks</em></strong>
+          <strong><Ticker value={String(verifiedTrucksTotal)} /><em> vacuum trucks</em></strong>
           <dl>
             <div><dt>Source</dt><dd>Carrier dispatch</dd></div>
             <div><dt>Window</dt><dd>Tomorrow · 06:00–18:00</dd></div>
@@ -1333,7 +1298,7 @@ function ExchangeSection({ demo, setDemo, notify }: { demo: DemoState; setDemo: 
             <div><dt>Expires</dt><dd className="expiry">{capacityUnits[0].expiresAt}</dd></div>
           </dl>
           <p>Equipment, an assigned qualified driver, employer verification, reachable SWDs and an availability window that runs out. This record is the proprietary asset.</p>
-        </article>
+        </Reveal>
       </div>
 
       <div className="exchange-console">
@@ -1383,9 +1348,9 @@ function EconomicsSection() {
       <div className="section-kicker">Validation-gated business model</div>
       <div className="economics-heading"><h2>Revenue grows closer to the movement of transportation.</h2><p>The evidence-adjusted model keeps ambition honest: launch each phase only when the preceding network has proven its value.</p></div>
       <div className="economics-grid">
-        <article><span>01</span><Tag tone="orange">Placement</Tag><h3>Qualified drivers</h3><strong>$2.5k–$3.5k</strong><small>Proposed retained-driver fee range</small><p>Milestone-aligned around hire, 30-day and 90-day retention.</p><div className="gate"><b>Workforce gate</b><span>Can BOL repeatedly place retained qualified drivers?</span></div></article>
-        <article><span>02</span><Tag tone="cyan">Subscription</Tag><h3>Radar intelligence</h3><strong>$199–$699+</strong><small>Proposed monthly pricing tiers</small><p>Use internally first; sell only after commercially useful signal quality is proven.</p><div className="gate"><b>Radar gate</b><span>Can first-party carrier data produce commercially useful logistics signals?</span></div></article>
-        <article><span>03</span><Tag tone="lime">Transaction</Tag><h3>Capacity network</h3><strong>MIN(D,C)</strong><small>Executed loads = verified demand ∩ verified capacity</small><p>GMV follows actual executed loads and the clearing rate—not gross water volume or public fleet counts.</p><div className="gate"><b>Exchange gate</b><span>Can verified requests consistently match verified available capacity?</span></div></article>
+        <Reveal as="article"><span>01</span><Tag tone="orange">Placement</Tag><h3>Qualified drivers</h3><strong>$2.5k–$3.5k</strong><small>Proposed retained-driver fee range</small><p>Milestone-aligned around hire, 30-day and 90-day retention.</p><div className="gate"><b>Workforce gate</b><span>Can BOL repeatedly place retained qualified drivers?</span></div></Reveal>
+        <Reveal as="article" index={1}><span>02</span><Tag tone="cyan">Subscription</Tag><h3>Radar intelligence</h3><strong>$199–$699+</strong><small>Proposed monthly pricing tiers</small><p>Use internally first; sell only after commercially useful signal quality is proven.</p><div className="gate"><b>Radar gate</b><span>Can first-party carrier data produce commercially useful logistics signals?</span></div></Reveal>
+        <Reveal as="article" index={2}><span>03</span><Tag tone="lime">Transaction</Tag><h3>Capacity network</h3><strong>MIN(D,C)</strong><small>Executed loads = verified demand ∩ verified capacity</small><p>GMV follows actual executed loads and the clearing rate—not gross water volume or public fleet counts.</p><div className="gate"><b>Exchange gate</b><span>Can verified requests consistently match verified available capacity?</span></div></Reveal>
       </div>
       <p className="model-disclaimer"><Tag tone="modeled">Modeled</Tag> Each phase launches when the preceding one answers its gate with evidence. Pricing shown is proposed, not offered.</p>
     </section>
@@ -1422,7 +1387,7 @@ function PilotSection() {
       </div>
 
       <div className="pilot-grid">
-        <article className="pilot-card">
+        <Reveal as="article" className="pilot-card">
           <span className="pilot-number">01</span>
           <h3>BOL prepares</h3>
           <ul>
@@ -1431,8 +1396,8 @@ function PilotSection() {
             <li>Pipeline and SWD infrastructure analysis</li>
             <li>High-value carrier segmentation</li>
           </ul>
-        </article>
-        <article className="pilot-card">
+        </Reveal>
+        <Reveal as="article" index={1} className="pilot-card">
           <span className="pilot-number">02</span>
           <h3>Partner contributes</h3>
           <ul>
@@ -1441,8 +1406,8 @@ function PilotSection() {
             <li>Introductions to 5–10 willing pilot carriers</li>
             <li>Judgement on ambiguous answers</li>
           </ul>
-        </article>
-        <article className="pilot-card">
+        </Reveal>
+        <Reveal as="article" index={2} className="pilot-card">
           <span className="pilot-number">03</span>
           <h3>Pilot carriers provide</h3>
           <ul>
@@ -1451,7 +1416,7 @@ function PilotSection() {
             <li>SWD accessibility and dispatch availability</li>
             <li>Rate structure and availability windows</li>
           </ul>
-        </article>
+        </Reveal>
       </div>
 
       <form

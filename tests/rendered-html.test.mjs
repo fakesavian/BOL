@@ -24,7 +24,8 @@ test("server-renders the BOL product narrative and demo shell", async () => {
 
   const html = await response.text();
   assert.match(html, /<title>BOL — The Operating Network for Bakken Logistics · BOL<\/title>/i);
-  assert.match(html, /The Bakken moves when capacity is visible\./);
+  // "visible" is wrapped in an <em> that carries the accent colour.
+  assert.match(html.replace(/<\/?em>/g, ""), /The Bakken moves when capacity is visible\./);
   assert.match(html, /Put qualified drivers into revenue-ready Bakken trucks\./);
   assert.match(html, /Bakken Radar/);
   assert.match(html, /Capacity Exchange/);
