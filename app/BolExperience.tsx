@@ -9,16 +9,34 @@ import {
   driverQualificationGraph,
   driverJobs,
   capacityUnits,
+  featuredTruck,
   historicalMetrics,
+  homeCarrier,
+  strandedEconomics,
+  strandedWeeklyBilling,
   isDeploymentCleared,
   jordanCandidate,
   pipelineStages,
   publicDriverDiscovery,
-  radarSnapshots,
   seedCandidates,
   type Candidate,
   type Requisition,
 } from "../lib/bol-data";
+import {
+  activateSequence,
+  CONSTRAINED_UNITS,
+  deploySequence,
+  fieldSequence,
+  matchSequence,
+  sequences,
+  STAFFED_UNITS,
+  storyMetrics,
+  storyZone,
+} from "../lib/story";
+import BakkenRadar from "./BakkenRadar";
+import HeroMap from "./HeroMap";
+import { Reveal, Ticker } from "./Reveal";
+import CinematicSequence from "./CinematicSequence";
 
 
 type Role = "carrier" | "driver" | "ops";
@@ -38,7 +56,7 @@ type DemoState = {
 const initialDemoState: DemoState = {
   candidates: seedCandidates,
   requisitions: [defaultRequisition],
-  fleetStaffed: 9,
+  fleetStaffed: STAFFED_UNITS,
   publishedUnits: 0,
   appliedJobs: [],
   allocations: { northline: 0, prairie: 0, frontier: 0 },
@@ -71,6 +89,7 @@ const navItems = [
   ["Radar", "#radar"],
   ["Exchange", "#exchange"],
   ["Partnership", "#partnership"],
+  ["Pilot", "#pilot"],
 ];
 
 function Tag({ children, tone = "neutral" }: { children: React.ReactNode; tone?: string }) {
@@ -208,7 +227,7 @@ function SiteHeader() {
   );
 }
 
-function HeroFilm() {
+function HeroStage() {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -220,6 +239,8 @@ function HeroFilm() {
       (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
     );
 
+    // The poster carries the same frame, so a paused video costs the visitor
+    // nothing on a metered connection or with motion turned down.
     if (reduceMotion || saveData) {
       video.pause();
       return;
@@ -227,11 +248,8 @@ function HeroFilm() {
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          void video.play().catch(() => undefined);
-        } else {
-          video.pause();
-        }
+        if (entry.isIntersecting) void video.play().catch(() => undefined);
+        else video.pause();
       },
       { threshold: 0.12 },
     );
@@ -241,19 +259,13 @@ function HeroFilm() {
   }, []);
 
   return (
-    <div className="hero-film" aria-hidden="true">
-      {/* The source is already resized and compressed specifically for this fixed decorative layer. */}
+    <div className="hero-stage" aria-hidden="true">
+      {/* Pre-sized and compressed for this fixed full-bleed layer. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        className="hero-film-poster"
-        src="/media/bol-bakken-hero-poster.webp"
-        alt=""
-        width="1800"
-        height="1005"
-      />
+      <img className="hero-stage-poster" src="/media/bol-bakken-hero-poster.webp" alt="" width="1800" height="1005" />
       <video
         ref={videoRef}
-        className="hero-film-video"
+        className="hero-stage-video"
         autoPlay
         muted
         loop
@@ -263,89 +275,68 @@ function HeroFilm() {
       >
         <source src="/media/bol-bakken-hero-loop.mp4" type="video/mp4" />
       </video>
-    </div>
-  );
-}
-
-function HeroNetwork() {
-  return (
-    <div className="hero-network" aria-label="Simulated Bakken operating network">
-      <HeroFilm />
-      <div className="network-sky" />
-      <div className="network-grid" />
-      <div className="terrain terrain-one" />
-      <div className="terrain terrain-two" />
-      <div className="route route-one"><i /></div>
-      <div className="route route-two"><i /></div>
-      <div className="route route-three"><i /></div>
-
-      <div className="map-node node-williston">
-        <i />
-        <span><b>Williston</b><small>18 active units</small></span>
-      </div>
-      <div className="map-node node-watford">
-        <i />
-        <span><b>Watford City</b><small>Workforce pressure</small></span>
-      </div>
-      <div className="map-node node-stanley">
-        <i />
-        <span><b>Stanley</b><small>7 available units</small></span>
-      </div>
-
-      <div className="hero-status-card hero-status-main">
-        <div className="status-card-top">
-          <span className="signal-dot" />
-          <span>Fleet deployment</span>
-          <Tag tone="simulated">Simulated</Tag>
-        </div>
-        <strong>75%</strong>
-        <MiniBar value={75} />
-        <div className="status-split">
-          <span><b>12</b> trucks</span>
-          <span><b>9</b> staffed</span>
-          <span className="warning-copy"><b>3</b> constrained</span>
-        </div>
-      </div>
-
-      <div className="hero-status-card hero-status-alert">
-        <span className="status-icon">!</span>
-        <span>
-          <small>Capacity signal</small>
-          <b>Vacuum demand +23%</b>
-          <em>Modeled · McKenzie County</em>
-        </span>
-      </div>
-
-      <div className="hero-caption">
-        <span>47.78° N</span>
-        <span>103.28° W</span>
-        <span>Operating view · 06:40 CST</span>
-      </div>
+      <div className="hero-stage-scrim" />
     </div>
   );
 }
 
 function Hero() {
+  const billing = strandedWeeklyBilling(CONSTRAINED_UNITS);
+  const low = Math.round(billing.low / 1000);
+  const high = Math.round(billing.high / 1000);
+
   return (
     <section className="hero" id="top">
+      <HeroStage />
       <SiteHeader />
-      <div className="hero-copy">
-        <div className="eyebrow"><span /> Bakken operating network</div>
-        <h1>The Bakken moves when capacity is visible.</h1>
-        <p>
-          BOL identifies demand that infrastructure cannot absorb, then connects it
-          to time-bounded carrier capacity and verified, consent-driven workforce supply.
-        </p>
-        <div className="hero-actions">
-          <a className="button button-primary" href="#workforce">
-            Launch product demo <span>↗</span>
-          </a>
-          <a className="button button-ghost" href="#platform">
-            See the operating model <span>↓</span>
-          </a>
+
+      <div className="hero-inner">
+        <div className="hero-copy">
+          <div className="eyebrow"><span /> Bakken operating network</div>
+          <h1>
+            The Bakken moves when capacity is <em>visible</em>.
+          </h1>
+          <p className="hero-lede">
+            Infrastructure decides what has to move by truck. Verification decides what can.
+          </p>
+
+          <div className="hero-today">
+            <span className="hero-today-flag">Available today</span>
+            <b>Qualified driver + fleet activation</b>
+            <p>Put drivers into revenue-ready Bakken trucks that cannot bill without one.</p>
+            <ol className="hero-progression" aria-label="Product progression">
+              <li className="now"><i />Workforce</li>
+              <li><i />Radar</li>
+              <li><i />Exchange</li>
+            </ol>
+          </div>
+
+          <div className="hero-actions">
+            <a className="button button-primary" href="#workforce">
+              Launch Workforce demo <span>↗</span>
+            </a>
+            <a className="button button-ghost" href="#sequence-field">
+              Experience the network <span>↓</span>
+            </a>
+          </div>
+        </div>
+
+        <div className="hero-panel">
+          <HeroMap />
+          <div className="hero-proof">
+            <article>
+              <small>Revenue-ready, no driver</small>
+              <strong><Ticker value={String(CONSTRAINED_UNITS)} /> trucks</strong>
+            </article>
+            <article className="hero-proof-alert">
+              <small>Billing unavailable</small>
+              <strong>{"$"}{low}K–{"$"}{high}K<em>/wk</em></strong>
+            </article>
+            <p>Modeled operating example · not actual customer revenue</p>
+          </div>
         </div>
       </div>
-      <HeroNetwork />
+
       <div className="hero-footnote">
         <span>01 / OPERATING MODEL</span>
         <p>See the labor constraint. Activate the truck. Reveal the network.</p>
@@ -469,13 +460,13 @@ function MarketEvidence() {
 
       <div className="evidence-metrics">
         {historicalMetrics.map((metric, index) => (
-          <article className={`evidence-metric evidence-metric-${index + 1}`} key={metric.label}>
+          <Reveal as="article" index={index} className={`evidence-metric evidence-metric-${index + 1}`} key={metric.label}>
             <div className="metric-icon"><span>{index + 1}</span></div>
             <Tag tone={metric.status === "Historical" ? "historical" : "modeled"}>{metric.status}</Tag>
             <p>{metric.label}</p>
-            <strong>{metric.value}</strong>
+            <strong><Ticker value={metric.value} /></strong>
             <small>{metric.unit}</small>
-          </article>
+          </Reveal>
         ))}
       </div>
       <p className="source-note">
@@ -628,7 +619,7 @@ function CandidateDrawer({
         <div className="drawer-actions">
           <span>Current stage <b>{candidate.stage}</b></span>
           <button className="button button-dark" onClick={() => onAdvance(candidate)} disabled={candidate.stage === "Assigned" || clearanceBlocked || hardBlocked}>
-            {hardBlocked ? "Resolve hard eligibility blocker" : clearanceBlocked ? "Clear screening in Ops" : candidate.stage === "Offer" ? "Accept offer conditionally" : candidate.stage === "Cleared" ? "Assign to unit NB-012" : candidate.stage === "Assigned" ? "Active assignment" : `Advance to ${nextStage}`}
+            {hardBlocked ? "Resolve hard eligibility blocker" : clearanceBlocked ? "Clear screening in Ops" : candidate.stage === "Offer" ? "Accept offer conditionally" : candidate.stage === "Cleared" ? `Assign to ${featuredTruck.id}` : candidate.stage === "Assigned" ? "Active assignment" : `Advance to ${nextStage}`}
           </button>
         </div>
       </aside>
@@ -809,8 +800,10 @@ function CarrierWorkspace({
   const [showForm, setShowForm] = useState(false);
   const [selectedReqId, setSelectedReqId] = useState(demo.requisitions[0]?.id ?? defaultRequisition.id);
   const selectedRequisition = demo.requisitions.find((req) => req.id === selectedReqId) ?? demo.requisitions[0] ?? defaultRequisition;
-  const gainedStaffed = Math.max(0, demo.fleetStaffed - 9);
+  const gainedStaffed = Math.max(0, demo.fleetStaffed - STAFFED_UNITS);
   const readyToPublish = Math.max(0, gainedStaffed - demo.publishedUnits);
+  const billing = strandedWeeklyBilling(stranded);
+  const strandedBilling = `$${Math.round(billing.low / 1000)}K–$${Math.round(billing.high / 1000)}K`;
   const totalOpenSeats = demo.requisitions.reduce((sum, req) => sum + Math.max(0, req.openings - demo.placements.filter((placement) => placement.requisitionId === req.id).length), 0);
 
   const filtered = useMemo(
@@ -836,8 +829,8 @@ function CarrierWorkspace({
     <div className="workspace-body">
       <div className="workspace-sidebar">
         <div className="account-card">
-          <span className="company-avatar">NB</span>
-          <div><b>Northern Basin Transport</b><small>Fictional demo carrier</small></div>
+          <span className="company-avatar">{homeCarrier.initials}</span>
+          <div><b>{homeCarrier.name}</b><small>Fictional demo carrier · {homeCarrier.location}</small></div>
         </div>
         <nav aria-label="Carrier demo">
           {([
@@ -869,23 +862,58 @@ function CarrierWorkspace({
         {view === "command" && (
           <>
             <div className="command-metrics">
-              <article><small>Active openings</small><strong>{totalOpenSeats}</strong><span>Across {demo.requisitions.length} requirements</span></article>
-              <article><small>Ready for review</small><strong>{demo.candidates.filter((item) => item.stage === "Carrier Review").length}</strong><span>1 high-fit candidate</span></article>
-              <article className="metric-alert"><small>Workforce constrained</small><strong>{stranded}</strong><span>of 12 fleet units</span></article>
-              <article><small>90-day retention</small><strong>86%</strong><span>Simulated · trailing cohort</span></article>
+              <Reveal as="article"><small>Active openings</small><strong><Ticker value={String(totalOpenSeats)} /></strong><span>Across {demo.requisitions.length} requirements</span></Reveal>
+              <Reveal as="article" index={1}><small>Ready for review</small><strong><Ticker value={String(demo.candidates.filter((item) => item.stage === "Carrier Review").length)} /></strong><span>1 high-fit candidate</span></Reveal>
+              <Reveal as="article" index={2} className="metric-alert"><small>Workforce constrained</small><strong><Ticker value={String(stranded)} /></strong><span>of {homeCarrier.fleetSize} fleet units</span></Reveal>
+              <Reveal as="article" index={3}><small>90-day retention</small><strong><Ticker value="86%" /></strong><span>Simulated · trailing cohort</span></Reveal>
             </div>
 
             <div className="command-grid">
               <article className="bottleneck-card">
-                <div className="card-heading"><div><Tag tone="orange">Priority bottleneck</Tag><h4>{stranded} vacuum trucks waiting on qualified drivers</h4></div><span className="dial">{Math.round((demo.fleetStaffed / 12) * 100)}%</span></div>
+                <div className="card-heading"><div><Tag tone="orange">Priority bottleneck</Tag><h4>{stranded} vacuum trucks waiting on qualified drivers</h4></div><span className="dial">{Math.round((demo.fleetStaffed / homeCarrier.fleetSize) * 100)}%</span></div>
                 <p>One candidate hire can staff one mechanically ready unit. Carrier verification and assignment are still required.</p>
-                <div className="fleet-track" aria-label={`${demo.fleetStaffed} of 12 trucks staffed`}>
-                  {Array.from({ length: 12 }).map((_, index) => <i key={index} className={index < demo.fleetStaffed ? "staffed" : "unstaffed"} />)}
+                <div className="fleet-track" aria-label={`${demo.fleetStaffed} of ${homeCarrier.fleetSize} trucks staffed`}>
+                  {Array.from({ length: homeCarrier.fleetSize }).map((_, index) => <i key={index} className={index < demo.fleetStaffed ? "staffed" : "unstaffed"} />)}
                 </div>
                 <div className="fleet-legend"><span><i className="staffed" />{demo.fleetStaffed} staffed</span><span><i className="unstaffed" />{stranded} workforce constrained</span></div>
+
+                <div className="stranded-economics">
+                  <div>
+                    <small>Revenue-ready equipment stranded</small>
+                    <strong>{stranded}<em> trucks</em></strong>
+                  </div>
+                  <i aria-hidden="true">→</i>
+                  <div>
+                    <small>Truck billing currently unavailable</small>
+                    <strong>{strandedBilling}<em> / week</em></strong>
+                  </div>
+                  <p>
+                    <Tag tone="modeled">Modeled operating example</Tag>
+                    {strandedEconomics.loadsPerTruckDayLow}–{strandedEconomics.loadsPerTruckDayHigh} loads per truck per day ×{" "}
+                    {strandedEconomics.daysPerWeek} days × ${strandedEconomics.clearingRate}/load. Not actual customer revenue.
+                  </p>
+                </div>
+
+                {gainedStaffed > 0 && (
+                  <div className="activation-event">
+                    <div className="activation-head"><span className="activation-pulse" aria-hidden="true" /><b>Capacity Unit activated</b></div>
+                    <strong>{featuredTruck.id}</strong>
+                    <dl>
+                      <div><dt>Equipment</dt><dd>{featuredTruck.equipment}</dd></div>
+                      <div><dt>Qualified driver</dt><dd>Assigned</dd></div>
+                      <div><dt>Employer onboarding</dt><dd>Complete</dd></div>
+                      <div><dt>Operating area</dt><dd>{featuredTruck.operatingArea}</dd></div>
+                      <div className={readyToPublish > 0 ? "pending" : "published"}>
+                        <dt>Availability</dt>
+                        <dd>{readyToPublish > 0 ? "Not yet submitted" : "Published · tomorrow 06:00–18:00"}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                )}
+
                 {readyToPublish > 0 && (
                   <div className="publish-callout">
-                    <div><b>{readyToPublish} newly staffed unit is market-ready</b><span>Staffed is not the same as available. Publish only with carrier approval.</span></div>
+                    <div><b>{readyToPublish} newly staffed unit is market-ready</b><span>Staffed is not the same as available. Only published, time-bounded availability reaches Radar and Exchange.</span></div>
                     <button onClick={onPublish}>Publish +1 capacity</button>
                   </div>
                 )}
@@ -1063,6 +1091,8 @@ function OpsReviewModal({ candidate, onClose, onResolve }: { candidate: Candidat
 
 function OpsWorkspace({ demo, stranded, onResolve }: { demo: DemoState; stranded: number; onResolve: (candidate: Candidate, reason: string) => void }) {
   const [selected, setSelected] = useState<Candidate | null>(null);
+  const perTruck = strandedWeeklyBilling(1);
+  const strandedBillingPerTruck = `$${Math.round(perTruck.low / 1000)}K–$${Math.round(perTruck.high / 1000)}K`;
   const reviewQueue = demo.candidates.filter((candidate) => {
     const match = calculateMatch(candidate);
     return match.confidence < 80 || match.blockers.length > 0 || !isDeploymentCleared(candidate);
@@ -1097,17 +1127,17 @@ function OpsWorkspace({ demo, stranded, onResolve }: { demo: DemoState; stranded
         </section>
         <section className="ops-tasks">
           <div className="card-heading"><div><small>Today</small><h4>Operations tasks</h4></div></div>
-          <label><input type="checkbox" /><span><b>Confirm D. Cole interview</b><small>Carrier: Northern Basin Transport</small></span><time>14:30</time></label>
+          <label><input type="checkbox" /><span><b>Confirm D. Cole interview</b><small>Carrier: {homeCarrier.name}</small></span><time>14:30</time></label>
           <label><input type="checkbox" checked={isDeploymentCleared(demo.candidates.find((candidate) => candidate.id === "cand-ava") ?? seedCandidates[4])} readOnly /><span><b>Review A. Henderson screen</b><small>{isDeploymentCleared(demo.candidates.find((candidate) => candidate.id === "cand-ava") ?? seedCandidates[4]) ? "Clearance complete · ready for assignment" : "Conditional hire · assignment blocked"}</small></span><time>16:00</time></label>
           <label><input type="checkbox" /><span><b>30-day retention call</b><small>Placement: ref-208</small></span><time>Tomorrow</time></label>
         </section>
       </div>
       <div className="economics-strip">
-        <Tag tone="modeled">Evidence-adjusted model</Tag>
-        <span><b>~30</b><small>retained placements / year to modeled P1 break-even</small></span>
-        <span><b>$2,750</b><small>illustrative placement fee</small></span>
+        <Tag tone="modeled">Illustrative unit economics</Tag>
+        <span><b>$2,750</b><small>illustrative retained-placement fee</small></span>
+        <span><b>{strandedBillingPerTruck}</b><small>modeled weekly billing the seat unlocks</small></span>
         <span><b>10%</b><small>replacement / refund reserve</small></span>
-        <p>Scenario, not forecast. Model assumptions remain editable and require carrier validation.</p>
+        <p>A placement fee is a fraction of what one reactivated unit can bill. Scenario, not forecast — every assumption still needs carrier validation.</p>
       </div>
       {demo.auditEvents.length > 0 && <p className="ops-audit"><Tag tone="lime">Audit event</Tag>{demo.auditEvents[0].message} · {demo.auditEvents[0].createdAt}</p>}
       {selected && <OpsReviewModal candidate={demo.candidates.find((candidate) => candidate.id === selected.id) ?? selected} onClose={() => setSelected(null)} onResolve={(candidate, reason) => { onResolve(candidate, reason); setSelected(null); }} />}
@@ -1125,7 +1155,7 @@ function WorkforceDemo({
   notify: (message: string) => void;
 }) {
   const [role, setRole] = useState<Role>("carrier");
-  const stranded = 12 - demo.fleetStaffed;
+  const stranded = homeCarrier.fleetSize - demo.fleetStaffed;
 
   function updateCandidate(next: Candidate, requisitionId: string) {
     const previous = demo.candidates.find((candidate) => candidate.id === next.id);
@@ -1139,7 +1169,7 @@ function WorkforceDemo({
     setDemo((current) => ({
       ...current,
       candidates: current.candidates.map((candidate) => candidate.id === next.id ? next : candidate),
-      fleetStaffed: becameAssigned ? Math.min(12, current.fleetStaffed + 1) : current.fleetStaffed,
+      fleetStaffed: becameAssigned ? Math.min(homeCarrier.fleetSize, current.fleetStaffed + 1) : current.fleetStaffed,
       placements: becameAssigned && !current.placements.some((placement) => placement.candidateId === next.id) ? [...current.placements, { candidateId: next.id, requisitionId }] : current.placements,
     }));
     notify(becameAssigned ? `${next.name} cleared and assigned. Fleet staffing increased by one unit.` : `${next.name} advanced to ${next.stage}.`);
@@ -1163,8 +1193,14 @@ function WorkforceDemo({
   return (
     <section className="workforce-section" id="workforce">
       <div className="section-intro dark-intro">
-        <div><div className="section-kicker">01 · Bakken Workforce</div><h2>Turn a labor bottleneck into deployed fleet.</h2></div>
-        <div><p>Oilfield-specific qualification, preliminary matching and employer-recorded eligibility outcomes—built around the equipment that cannot move without the right person.</p><div className="truth-row"><Tag tone="simulated">Guided prototype</Tag><span>No government or live screening integrations · no protected histories stored</span></div></div>
+        <div>
+          <div className="section-kicker"><em className="today-flag">Available today</em>01 · Bakken Workforce</div>
+          <h2>Put qualified drivers into revenue-ready Bakken trucks.</h2>
+        </div>
+        <div>
+          <p>BOL Workforce matches oilfield-specific driver qualifications to the exact equipment and carrier requirements preventing fleet deployment. Expensive trucks cannot generate revenue without a qualified person in the seat.</p>
+          <div className="truth-row"><Tag tone="simulated">Guided prototype</Tag><span>No government or live screening integrations · no protected histories stored</span></div>
+        </div>
       </div>
 
       <div className="product-workspace">
@@ -1179,7 +1215,7 @@ function WorkforceDemo({
             stranded={stranded}
             onCandidateChange={updateCandidate}
             onCreateRequisition={(req) => { setDemo((current) => ({ ...current, requisitions: [...current.requisitions, req] })); notify("New driver requirement created."); }}
-            onPublish={() => { setDemo((current) => ({ ...current, publishedUnits: Math.min(current.fleetStaffed - 9, current.publishedUnits + 1) })); notify("One staffed unit published as a Capacity Unit for tomorrow 06:00–18:00; availability expires in 12 hours."); }}
+            onPublish={() => { setDemo((current) => ({ ...current, publishedUnits: Math.min(current.fleetStaffed - STAFFED_UNITS, current.publishedUnits + 1) })); notify("One staffed unit published as a Capacity Unit for tomorrow 06:00–18:00; availability expires in 12 hours."); }}
           />
         )}
         {role === "driver" && <DriverWorkspace demo={demo} onApply={(id) => { setDemo((current) => ({ ...current, appliedJobs: current.appliedJobs.includes(id) ? current.appliedJobs : [...current.appliedJobs, id], candidates: current.candidates.some((candidate) => candidate.id === jordanCandidate.id) ? current.candidates : [...current.candidates, jordanCandidate] })); notify("Application submitted. Jordan is now visible to Carrier and BOL Ops."); }} />}
@@ -1190,90 +1226,9 @@ function WorkforceDemo({
 }
 
 function RadarSection({ demo }: { demo: DemoState }) {
-  const [snapshot, setSnapshot] = useState(2);
-  const [activeSignal, setActiveSignal] = useState("watford");
-  const [layers, setLayers] = useState({ production: true, pipelines: true, swd: true, capacity: true });
-  const stranded = 12 - demo.fleetStaffed;
-  const data = radarSnapshots[snapshot];
-  const verifiedCapacityLoads = data.verifiedCapacityLoads + demo.publishedUnits * 4;
-  const pressure = Math.min(100, Math.round((data.truckableLoads / Math.max(1, verifiedCapacityLoads)) * 60));
-  const confidenceScore = Math.min(99, data.confidenceScore + demo.publishedUnits * 2);
+  const stranded = homeCarrier.fleetSize - demo.fleetStaffed;
   const remainingOpenings = demo.requisitions.reduce((sum, req) => sum + Math.max(0, req.openings - demo.placements.filter((placement) => placement.requisitionId === req.id).length), 0);
-
-  return (
-    <section className="radar-section" id="radar">
-      <div className="section-intro radar-intro">
-        <div><div className="section-kicker">02 · Bakken Radar</div><h2>Find the water infrastructure cannot economically absorb.</h2></div>
-        <div><p>Radar subtracts pipeline-addressed and other non-truck movement before comparing expected truckable loads with verified, time-bounded carrier capacity.</p><div className="truth-row"><Tag tone="modeled">Historical + modeled</Tag><span>Illustrative method · not live basin telemetry</span></div></div>
-      </div>
-
-      <div className="water-model" aria-label="Truckable water decomposition">
-        <article><Tag tone="historical">B · public</Tag><small>Total produced water</small><strong>{data.totalWaterKbbd.toFixed(1)}k</strong><span>bbl/day · modeled location</span></article>
-        <i>−</i>
-        <article><Tag tone="historical">B · infrastructure</Tag><small>Pipeline-addressed</small><strong>{data.pipelineAddressedKbbd.toFixed(1)}k</strong><span>coverage + gathering estimate</span></article>
-        <i>−</i>
-        <article><Tag tone="modeled">C · inferred</Tag><small>Other non-truck</small><strong>{data.otherNonTruckKbbd.toFixed(1)}k</strong><span>modeled movement</span></article>
-        <i>=</i>
-        <article className="water-model-result"><Tag tone="orange">Commercial signal</Tag><small>Truck-constrained water</small><strong>{data.truckConstrainedKbbd.toFixed(1)}k</strong><span>{data.truckableLoads} expected load-equivalents</span></article>
-      </div>
-
-      <div className="radar-console">
-        <aside className="radar-controls">
-          <div className="console-title"><span className="mini-brand-mark">R</span><div><b>Constraint layers</b><small>Infrastructure-first view</small></div></div>
-          <div className="layer-list">
-            {(Object.keys(layers) as Array<keyof typeof layers>).map((layer) => (
-              <button className={layers[layer] ? "active" : ""} key={layer} onClick={() => setLayers((current) => ({ ...current, [layer]: !current[layer] }))} aria-pressed={layers[layer]}>
-                <span className={`layer-swatch swatch-${layer}`} />
-                {layer === "swd" ? "SWD access" : layer === "pipelines" ? "Water pipelines" : layer === "capacity" ? "Verified capacity" : "Produced water"}
-                <i>{layers[layer] ? "On" : "Off"}</i>
-              </button>
-            ))}
-          </div>
-          <div className="method-note"><Tag tone="simulated">Method v2</Tag><p>Expected Truckable Water = Produced Water × Truck-Dependence Probability. Pressure = expected truckable loads ÷ verified available capacity.</p></div>
-        </aside>
-
-        <div className="radar-map" aria-label="Interactive modeled Bakken map">
-          <div className="radar-grid" />
-          <div className="radar-terrain rt-one" /><div className="radar-terrain rt-two" /><div className="radar-terrain rt-three" />
-          {layers.production && <div className={`heat-zone heat-main pressure-${snapshot}`}><span>{pressure}</span></div>}
-          {layers.pipelines && <div className="pipeline-corridor"><span>{data.pipelineAddressedKbbd.toFixed(1)}k piped</span></div>}
-          {layers.production && <div className="heat-zone heat-secondary"><span>{data.truckConstrainedKbbd.toFixed(1)}k</span></div>}
-          {layers.capacity && <><button className={`radar-node rn-williston ${activeSignal === "williston" ? "active" : ""}`} onClick={() => setActiveSignal("williston")}><i /><span>Williston</span></button><button className={`radar-node rn-watford ${activeSignal === "watford" ? "active" : ""}`} onClick={() => setActiveSignal("watford")}><i /><span>Watford City</span></button><button className={`radar-node rn-stanley ${activeSignal === "stanley" ? "active" : ""}`} onClick={() => setActiveSignal("stanley")}><i /><span>Stanley</span></button></>}
-          {layers.swd && <><span className="swd-node swd-one">S</span><span className="swd-node swd-two">S</span><span className="swd-node swd-three">S</span></>}
-          <div className="map-coordinate"><span>WILLIAMS</span><span>MCKENZIE</span><span>MOUNTRAIL</span></div>
-          <div className="map-legend"><span><i className="lg-workforce" />Truck pressure</span><span><i className="lg-capacity" />Verified capacity</span><span><i className="lg-activity" />Truck-constrained water</span></div>
-        </div>
-
-        <aside className="signal-panel">
-          <div className="signal-panel-head"><Tag tone="simulated">Modeled alert</Tag><span>RDR-WTR-023</span></div>
-          <h3>{activeSignal === "watford" ? "Truckable water exceeds verified capacity" : activeSignal === "williston" ? "Verified capacity improving" : "Infrastructure gap detected"}</h3>
-          <p>{activeSignal === "watford" ? `Watford City · ${data.truckableLoads} expected truckable loads against ${verifiedCapacityLoads} verified load-equivalents.` : activeSignal === "williston" ? `${1 + demo.publishedUnits} vacuum Capacity Units explicitly published with an expiry window.` : `${data.truckConstrainedKbbd.toFixed(1)}k bbl/day remains modeled as truck-constrained after infrastructure.`}</p>
-          <div className="signal-metric"><span><small>Truck pressure</small><b>{pressure}/100</b></span><span><small>Confidence</small><b>{data.confidence} · {confidenceScore}</b></span></div>
-          <MiniBar value={pressure} tone="cyan" />
-          <div className="signal-lineage">
-            <small>Signal lineage · provenance</small>
-            <span><b className="grade grade-b">B</b>DMR / infrastructure records <strong>{data.totalWaterKbbd.toFixed(1)}k bbl/d</strong></span>
-            <span><b className="grade grade-a">A</b>Carrier-dispatch capacity <strong>{verifiedCapacityLoads} loads</strong></span>
-            <span><b className="grade grade-c">C</b>Hiring / inferred signals <strong>{remainingOpenings} openings</strong></span>
-            <span><b className="grade grade-c">C</b>Workforce constraint context <strong>{stranded} units</strong></span>
-          </div>
-          <p className="signal-message">{data.message}</p>
-        </aside>
-
-        <div className="radar-timeline">
-          <span>{radarSnapshots[0].label}</span>
-          <input type="range" min="0" max="2" value={snapshot} onChange={(event) => setSnapshot(Number(event.target.value))} aria-label="Radar modeled timeline" />
-          <span>{radarSnapshots[2].label}</span>
-          <b>{data.label} selected</b>
-        </div>
-      </div>
-      <div className="radar-provenance">
-        <DataClassLegend dark />
-        <p>Discovery data never drives marketplace inventory. North Dakota DMR distinguishes piped from trucked SWD movement in operator reporting; Hess Midstream publicly describes 300 miles of water gathering pipeline and about 170,000 bbl/day of 2023 disposal capacity.</p>
-        <span><a href="https://www.dmr.nd.gov/dmr/oilgas/programs/ClassII" target="_blank" rel="noreferrer">ND DMR ↗</a><a href="https://www.hessmidstream.com/operations/gathering/" target="_blank" rel="noreferrer">Hess Midstream ↗</a></span>
-      </div>
-    </section>
-  );
+  return <section className="radar-section" id="radar"><div className="section-intro radar-intro"><div><div className="section-kicker">02 · Bakken Radar</div><h2>See where water becomes a trucking constraint.</h2></div><div><p>Radar removes pipeline capture and other non-truck disposal before comparing the remaining water with verified, time-bounded carrier capacity.</p><div className="truth-row"><Tag tone="modeled">Modeled / demo</Tag><span>Illustrative POC values · not live basin telemetry</span></div></div></div><BakkenRadar publishedUnits={demo.publishedUnits} remainingOpenings={remainingOpenings} strandedUnits={stranded} /></section>;
 }
 
 function DispatchModal({ allocations, total, onClose }: { allocations: Record<string, number>; total: number; onClose: () => void }) {
@@ -1299,6 +1254,8 @@ function ExchangeSection({ demo, setDemo, notify }: { demo: DemoState; setDemo: 
   const capacities = Object.fromEntries(capacityUnits.map((unit) => [unit.id, unit.id === "northline" ? unit.baseAvailable + demo.publishedUnits : unit.baseAvailable]));
   const total = Object.values(demo.allocations).reduce((sum, value) => sum + value, 0);
   const needed = 8;
+  const publicFleetTotal = capacityUnits.reduce((sum, unit) => sum + unit.publicFleetFootprint, 0);
+  const verifiedTrucksTotal = Object.values(capacities).reduce((sum, value) => sum + value, 0);
 
   function changeAllocation(id: string, delta: number) {
     const current = demo.allocations[id] || 0;
@@ -1312,6 +1269,36 @@ function ExchangeSection({ demo, setDemo, notify }: { demo: DemoState; setDemo: 
       <div className="section-intro exchange-intro">
         <div><div className="section-kicker">03 · Capacity Exchange</div><h2>Clear verified demand against verified truck-hours.</h2></div>
         <div><p>Capacity Units combine equipment, assigned drivers, employer verification, SWD access and expiring first-party availability. Public fleet footprints remain discovery context only.</p><div className="truth-row"><Tag tone="simulated">Simulated marketplace</Tag><span>No binding tender · fictional rates and facilities</span></div></div>
+      </div>
+
+      <div className="inventory-contrast">
+        <Reveal as="article" className="contrast-card contrast-public">
+          <span className="contrast-flag">What public records show</span>
+          <h3>Public fleet footprint</h3>
+          <strong><Ticker value={String(publicFleetTotal)} /><em> power units</em></strong>
+          <dl>
+            <div><dt>Source</dt><dd>FMCSA registration</dd></div>
+            <div><dt>Tells you</dt><dd>A carrier exists and roughly how large</dd></div>
+            <div><dt>Time bound</dt><dd>None</dd></div>
+            <div><dt>Can be booked</dt><dd className="no">No</dd></div>
+          </dl>
+          <p>Registration is discovery. It says nothing about which trucks are free tomorrow, who is qualified to drive them, or which disposal wells they can reach.</p>
+        </Reveal>
+
+        <div className="contrast-versus" aria-hidden="true"><span>does not mean</span></div>
+
+        <Reveal as="article" index={1} className="contrast-card contrast-verified">
+          <span className="contrast-flag">What a dispatcher confirmed</span>
+          <h3>Verified available capacity</h3>
+          <strong><Ticker value={String(verifiedTrucksTotal)} /><em> vacuum trucks</em></strong>
+          <dl>
+            <div><dt>Source</dt><dd>Carrier dispatch</dd></div>
+            <div><dt>Window</dt><dd>Tomorrow · 06:00–18:00</dd></div>
+            <div><dt>Verified</dt><dd>{capacityUnits[0].verifiedAt}</dd></div>
+            <div><dt>Expires</dt><dd className="expiry">{capacityUnits[0].expiresAt}</dd></div>
+          </dl>
+          <p>Equipment, an assigned qualified driver, employer verification, reachable SWDs and an availability window that runs out. This record is the proprietary asset.</p>
+        </Reveal>
       </div>
 
       <div className="exchange-console">
@@ -1361,11 +1348,11 @@ function EconomicsSection() {
       <div className="section-kicker">Validation-gated business model</div>
       <div className="economics-heading"><h2>Revenue grows closer to the movement of transportation.</h2><p>The evidence-adjusted model keeps ambition honest: launch each phase only when the preceding network has proven its value.</p></div>
       <div className="economics-grid">
-        <article><span>01</span><Tag tone="orange">Placement</Tag><h3>Qualified drivers</h3><strong>$2.5k–$3.5k</strong><small>Proposed retained-driver fee range</small><p>Milestone-aligned around hire, 30-day and 90-day retention.</p><div className="gate"><b>Model gate</b><span>~30 retained placements / year</span></div></article>
-        <article><span>02</span><Tag tone="cyan">Subscription</Tag><h3>Radar intelligence</h3><strong>$199–$699+</strong><small>Proposed monthly pricing tiers</small><p>Use internally first; sell only after commercially useful signal quality is proven.</p><div className="gate"><b>Model gate</b><span>~36 paid subscribers</span></div></article>
-        <article><span>03</span><Tag tone="lime">Transaction</Tag><h3>Capacity network</h3><strong>MIN(D,C)</strong><small>Executed loads = verified demand ∩ verified capacity</small><p>GMV follows actual executed loads and the clearing rate—not gross water volume or public fleet counts.</p><div className="gate"><b>Activation gate</b><span>Verified requests + expiring truck-hours</span></div></article>
+        <Reveal as="article"><span>01</span><Tag tone="orange">Placement</Tag><h3>Qualified drivers</h3><strong>$2.5k–$3.5k</strong><small>Proposed retained-driver fee range</small><p>Milestone-aligned around hire, 30-day and 90-day retention.</p><div className="gate"><b>Workforce gate</b><span>Can BOL repeatedly place retained qualified drivers?</span></div></Reveal>
+        <Reveal as="article" index={1}><span>02</span><Tag tone="cyan">Subscription</Tag><h3>Radar intelligence</h3><strong>$199–$699+</strong><small>Proposed monthly pricing tiers</small><p>Use internally first; sell only after commercially useful signal quality is proven.</p><div className="gate"><b>Radar gate</b><span>Can first-party carrier data produce commercially useful logistics signals?</span></div></Reveal>
+        <Reveal as="article" index={2}><span>03</span><Tag tone="lime">Transaction</Tag><h3>Capacity network</h3><strong>MIN(D,C)</strong><small>Executed loads = verified demand ∩ verified capacity</small><p>GMV follows actual executed loads and the clearing rate—not gross water volume or public fleet counts.</p><div className="gate"><b>Exchange gate</b><span>Can verified requests consistently match verified available capacity?</span></div></Reveal>
       </div>
-      <p className="model-disclaimer"><Tag tone="modeled">Modeled</Tag> Gates are evidence-adjusted break-even scenarios from the supplied backtest, not forecasts or market promises.</p>
+      <p className="model-disclaimer"><Tag tone="modeled">Modeled</Tag> Each phase launches when the preceding one answers its gate with evidence. Pricing shown is proposed, not offered.</p>
     </section>
   );
 }
@@ -1377,7 +1364,7 @@ function PartnershipSection() {
         <div className="section-kicker">A 30–60 day truth-building pilot</div>
         <h2>We create the intelligence. Operators unlock the truth.</h2>
         <p>BOL can map the market and structure the evidence. A trusted operating partner turns that discovery layer into verified reality through twenty warm calls and a five-to-ten carrier pilot.</p>
-        <a className="button button-primary" href="mailto:partnerships@bol-demo.com">Explore partnership <span>↗</span></a>
+        <a className="button button-primary" href="#pilot">Request pilot <span>↓</span></a>
       </div>
       <div className="partnership-grid">
         <article className="partner-card partner-card-bol"><span className="partner-number">01</span><Tag tone="orange">BOL brings</Tag><h3>The intelligence layer</h3><ul><li>100-carrier discovery database</li><li>FMCSA, DEQ + job-signal enrichment</li><li>Pipeline and SWD constraint analysis</li><li>Prioritized 20–30 call list</li><li>Shared verification data design</li></ul></article>
@@ -1388,12 +1375,233 @@ function PartnershipSection() {
   );
 }
 
+function PilotSection() {
+  const [sent, setSent] = useState(false);
+
+  return (
+    <section className="pilot-section" id="pilot">
+      <div className="pilot-head">
+        <div className="section-kicker">The immediate ask</div>
+        <h2>A 30–60 day pilot that tests one question.</h2>
+        <p>Can BOL consistently turn <b>public discovery</b> into <b>verified operational capacity</b>? Everything else follows from the answer.</p>
+      </div>
+
+      <div className="pilot-grid">
+        <Reveal as="article" className="pilot-card">
+          <span className="pilot-number">01</span>
+          <h3>BOL prepares</h3>
+          <ul>
+            <li>100-carrier discovery dataset</li>
+            <li>FMCSA and DEQ enrichment</li>
+            <li>Pipeline and SWD infrastructure analysis</li>
+            <li>High-value carrier segmentation</li>
+          </ul>
+        </Reveal>
+        <Reveal as="article" index={1} className="pilot-card">
+          <span className="pilot-number">02</span>
+          <h3>Partner contributes</h3>
+          <ul>
+            <li>Around twenty warm calls</li>
+            <li>Operational interpretation</li>
+            <li>Introductions to 5–10 willing pilot carriers</li>
+            <li>Judgement on ambiguous answers</li>
+          </ul>
+        </Reveal>
+        <Reveal as="article" index={2} className="pilot-card">
+          <span className="pilot-number">03</span>
+          <h3>Pilot carriers provide</h3>
+          <ul>
+            <li>Available and unstaffed equipment</li>
+            <li>Driver requirements and operating areas</li>
+            <li>SWD accessibility and dispatch availability</li>
+            <li>Rate structure and availability windows</li>
+          </ul>
+        </Reveal>
+      </div>
+
+      <form
+        className="pilot-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setSent(true);
+        }}
+      >
+        <div>
+          <h3>Request the pilot brief</h3>
+          <p>Tell us the operating region and we will send the discovery dataset scope and what we would need from your carriers.</p>
+        </div>
+        {sent ? (
+          <p className="pilot-sent" role="status">
+            <b>Noted.</b> This prototype does not transmit anything — no message was sent and nothing was stored. Reach the team through your existing BOL contact.
+          </p>
+        ) : (
+          <div className="pilot-fields">
+            <label className="field">
+              <span>Name</span>
+              <input name="name" autoComplete="name" required />
+            </label>
+            <label className="field">
+              <span>Company</span>
+              <input name="company" autoComplete="organization" required />
+            </label>
+            <label className="field">
+              <span>Operating region</span>
+              <input name="region" defaultValue="Williston Basin" required />
+            </label>
+            <button className="button button-primary">Request pilot brief</button>
+          </div>
+        )}
+      </form>
+    </section>
+  );
+}
+
 function Footer() {
   return (
     <footer>
-      <div className="footer-cta"><div><Tag tone="orange">Bakken Oil Logistics</Tag><h2>Build the operating network for the Bakken.</h2></div><a className="button button-primary" href="#workforce">Launch product demo ↗</a></div>
+      <div className="footer-cta"><div><Tag tone="orange">Bakken Oil Logistics</Tag><h2>Build the operating network for the Bakken.</h2></div><a className="button button-primary" href="#workforce">Launch Workforce demo ↗</a></div>
       <div className="footer-bottom"><a className="brand-lockup" href="#top"><span className="brand-mark"><i /><i /><i /></span><span><b>BOL</b><small>Bakken Oil Logistics</small></span></a><p>Concept prototype · Synthetic operational data · Historical figures labeled by source · © 2026</p><nav>{navItems.map(([label, href]) => <a key={href} href={href}>{label}</a>)}</nav></div>
     </footer>
+  );
+}
+
+const phases = [
+  { id: "workforce", number: "01", label: "Workforce" },
+  { id: "radar", number: "02", label: "Radar" },
+  { id: "exchange", number: "03", label: "Exchange" },
+];
+
+/**
+ * Progress through the operating network, and a way to jump straight to any
+ * phase. Watches the product sections *and* the cinematic interstitials, each
+ * mapped to the phase it sets up — otherwise the rail would blink out for the
+ * several screens a sequence occupies between two products.
+ */
+function PhaseRail() {
+  const [active, setActive] = useState(-1);
+
+  useEffect(() => {
+    const targets = [
+      ...phases.map((phase, index) => ({ index, node: document.getElementById(phase.id) })),
+      ...sequences.map((sequence) => ({ index: sequence.phase, node: document.getElementById(`sequence-${sequence.id}`) })),
+    ].filter((entry): entry is { index: number; node: HTMLElement } => Boolean(entry.node));
+    if (targets.length === 0) return;
+
+    // A thin band near the middle of the viewport. The watched regions are
+    // contiguous and do not overlap, so at most one contains the band at a
+    // time; outside the story entirely, nothing does and the rail hides.
+    const visible = new Map<Element, number>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const match = targets.find((target) => target.node === entry.target);
+          if (!match) continue;
+          if (entry.isIntersecting) visible.set(entry.target, match.index);
+          else visible.delete(entry.target);
+        }
+        const current = [...visible.values()];
+        setActive(current.length ? Math.max(...current) : -1);
+      },
+      { rootMargin: "-50% 0px -49% 0px", threshold: 0 },
+    );
+
+    targets.forEach((target) => observer.observe(target.node));
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <nav className={`phase-rail ${active >= 0 ? "visible" : ""}`} aria-label="Operating network progress">
+      {phases.map((phase, index) => (
+        <a
+          key={phase.id}
+          href={`#${phase.id}`}
+          className={index === active ? "active" : index < active ? "done" : ""}
+          aria-current={index === active ? "true" : undefined}
+        >
+          <b>{phase.number}</b>
+          <span>{phase.label}</span>
+          <i aria-hidden="true" />
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+const tourSteps = [
+  {
+    target: "sequence-field",
+    title: "The bottleneck",
+    copy: `${CONSTRAINED_UNITS} revenue-ready trucks cannot move. Infrastructure has already taken the water it can reach; what is left needs a truck, and the truck needs a driver.`,
+  },
+  {
+    target: "workforce",
+    title: "Workforce",
+    copy: "Open Ava Henderson, check the qualification chain, record the employer verification outcome, then assign her to a specific unit.",
+  },
+  {
+    target: "sequence-activate",
+    title: "Activation",
+    copy: `Assignment creates a Capacity Unit: ${featuredTruck.id}, a qualified driver, and verification complete. Staffed — but not yet offered to anyone.`,
+  },
+  {
+    target: "radar",
+    title: "Intelligence",
+    copy: `Radar subtracts pipeline and non-truck disposal, then compares what is left with capacity a carrier actually confirmed. ${storyZone.name} reads ${storyMetrics.pressureScore}/100.`,
+  },
+  {
+    target: "exchange",
+    title: "Marketplace",
+    copy: "Only published, time-bounded availability can be assembled against a verified request. Public fleet counts never qualify.",
+  },
+  {
+    target: "partnership",
+    title: "Partnership",
+    copy: "Discovery is the part software can do alone. Turning it into verified operating capacity needs an operator's relationships.",
+  },
+];
+
+function PartnerTour({ step, onStep, onExit }: { step: number; onStep: (step: number) => void; onExit: () => void }) {
+  useEffect(() => {
+    const target = document.getElementById(tourSteps[step].target);
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [step]);
+
+  const current = tourSteps[step];
+  const last = step === tourSteps.length - 1;
+
+  return (
+    <aside className="partner-tour" role="dialog" aria-live="polite" aria-label="Guided network tour">
+      <div className="tour-head">
+        <span>
+          Network tour · step {step + 1} of {tourSteps.length}
+        </span>
+        <button className="icon-button" onClick={onExit} aria-label="Exit guided tour">
+          ×
+        </button>
+      </div>
+      <h3>{current.title}</h3>
+      <p>{current.copy}</p>
+      <div className="tour-progress" aria-hidden="true">
+        {tourSteps.map((item, index) => (
+          <i key={item.target} className={index <= step ? "done" : ""} />
+        ))}
+      </div>
+      <div className="tour-actions">
+        <button onClick={() => onStep(Math.max(0, step - 1))} disabled={step === 0}>
+          Back
+        </button>
+        {last ? (
+          <button className="tour-primary" onClick={onExit}>
+            Finish tour
+          </button>
+        ) : (
+          <button className="tour-primary" onClick={() => onStep(step + 1)}>
+            Next <span aria-hidden="true">→</span>
+          </button>
+        )}
+      </div>
+    </aside>
   );
 }
 
@@ -1401,6 +1609,7 @@ export default function BolExperience() {
   const [demo, setDemo] = useState<DemoState>(initialDemoState);
   const [hydrated, setHydrated] = useState(false);
   const [toast, setToast] = useState("");
+  const [tourStep, setTourStep] = useState<number | null>(null);
 
   useEffect(() => {
     let savedState: DemoState | null = null;
@@ -1452,13 +1661,25 @@ export default function BolExperience() {
       <Hero />
       <PlatformOverview />
       <MarketEvidence />
+      <CinematicSequence sequence={fieldSequence} />
       <WorkforceDemo demo={demo} setDemo={setDemo} notify={notify} />
+      <CinematicSequence sequence={activateSequence} />
       <RadarSection demo={demo} />
+      <CinematicSequence sequence={matchSequence} />
       <ExchangeSection demo={demo} setDemo={setDemo} notify={notify} />
+      <CinematicSequence sequence={deploySequence} />
       <EconomicsSection />
       <PartnershipSection />
+      <PilotSection />
       <Footer />
-      <button className="reset-demo" onClick={resetDemo}>Reset demo</button>
+      <PhaseRail />
+      <div className="demo-utilities">
+        <button className="tour-launch" onClick={() => setTourStep(0)}>
+          <span aria-hidden="true">▶</span> 5-minute network tour
+        </button>
+        <button className="reset-demo" onClick={resetDemo}>Reset demo</button>
+      </div>
+      {tourStep !== null && <PartnerTour step={tourStep} onStep={setTourStep} onExit={() => setTourStep(null)} />}
       <div className={`toast ${toast ? "show" : ""}`} role="status" aria-live="polite">{toast}</div>
     </main>
   );
